@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Truekes · Rivales del Mercado</title>
+<link rel="stylesheet" href="base/base.css">
+<link rel="stylesheet" href="juego/juego.css">
+<script type="importmap">{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body class="ev-page tk-body en-portada">
+<canvas id="tkEscena" aria-label="Plaza del mercado vista desde arriba"></canvas>
+<section class="tk-portada" id="portada">
+  <h1 class="tk-logo" aria-label="Truekes, rivales del mercado">
+    <span class="tk-letrero" aria-hidden="true"><i>T</i><i>R</i><i>U</i><i>E</i><svg viewBox="0 0 74 92"><path class="a" d="M8 6h20v34L48 12 40 6h32v30l-9-8-22 24-13 13v21H8z"/><path class="b" d="M30 58l14-13 17 20 9-7v32H38l9-8z"/></svg><i>E</i><i>S</i></span>
+    <small>RIVALES DEL MERCADO</small></h1>
+  <div id="inicio"></div>
+  <button class="ev-btn azul" id="tkComo" type="button">CÓMO JUGAR</button>
+</section>
+<div class="ev-overlay" id="tkComoCapa" hidden role="dialog" aria-modal="true"><div class="ev-card tk-como">
+  <h2>CÓMO JUGAR</h2>
+  <ol>
+    <li><b>Responde la pregunta.</b> Si aciertas, cargas tu poder. Si fallas, un rival carga el suyo.</li>
+    <li><b>Recoge productos</b> en el centro de la plaza, hasta tres, y <b>véndelos en tu puesto</b>, abajo.</li>
+    <li><b>Recorre cuatro mundos:</b> Costa, Sierra, Amazonía y Galápagos. Cada uno tiene su plaza y sus productos.</li>
+    <li><b>Mira la demanda:</b> en cada ronda un producto se vende al doble.</li>
+    <li><b>Lanza paquetes</b> a los rivales. Si uno se queda sin energía, suelta lo que lleva y vuelve a su puesto.</li>
+    <li><b>Escóndete entre las plantas:</b> ahí no te ven mientras no lances.</li>
+  </ol>
+  <table class="tk-teclas"><tr><th></th><th>Computadora</th><th>Celular</th></tr>
+    <tr><td>Moverte</td><td>W A S D o flechas</td><td>Palanca izquierda</td></tr>
+    <tr><td>Lanzar apuntando</td><td>Clic con el mouse</td><td>Arrastra el botón rojo y suelta</td></tr>
+    <tr><td>Lanzar al más cercano</td><td>Espacio</td><td>Toca el botón rojo</td></tr>
+    <tr><td>Usar tu poder</td><td>E</td><td>Botón amarillo</td></tr></table>
+  <p>Tu nota sale solo de tus aciertos. Las ventas sirven para el ranking.</p>
+  <div class="ev-row"><button class="ev-btn azul" id="tkComoCerrar" type="button">ENTENDIDO</button></div>
+</div></div>
+
+<main id="juego" hidden>
+  <div id="tkNombres" aria-hidden="true"></div>
+  <div class="tk-marca mia"><img id="tkIco0" alt=""><b id="tkP0">0</b><small>TU EQUIPO</small></div>
+  <div class="tk-centro"><b id="tkReloj">0:00</b><span id="tkDem"></span></div>
+  <div class="tk-marca suya"><small>RIVALES</small><b id="tkP1">0</b><img id="tkIco1" alt=""></div>
+  <div class="tk-lado"><span id="tkPreg"></span><button id="tkMudo" type="button" aria-label="Sonido"></button><button id="tkPausa" type="button" aria-label="Pausa">⏸</button></div>
+  <div class="tk-gran" id="tkGran" aria-live="polite"></div>
+  <div class="tk-flota" id="tkFlota" aria-hidden="true"></div>
+  <div class="tk-versus" id="tkVersus" hidden></div>
+  <div class="tk-palanca" id="tkMover"><i></i></div>
+  <div class="tk-boton tirar" id="tkTirar"><i></i><span>LANZAR</span></div>
+  <button class="tk-boton poder" id="tkPoder" type="button"><i>⚡</i><span id="tkPoderN">PODER</span><em id="tkPoderC"></em></button>
+  <div class="tk-mapa" id="tkMapa" hidden aria-live="polite"></div>
+  <div class="ev-overlay" id="tkCapa" hidden><div class="ev-card tk-card" id="tkCard"></div></div>
+</main>
+<div id="final"></div>
+<script type="module" src="juego/juego.js"></script>
+</body>
+</html>
