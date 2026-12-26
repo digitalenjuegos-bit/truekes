@@ -11,15 +11,15 @@ import { avisoTiempo } from '../base/candado.js';
 import { avisoPlazo } from '../base/tareas.js';
 import { crearCelebracion } from './celebrar.js';
 import { sonar, musica, alternarMudo, estaMudo } from './sonido.js';
-import { crearPartida, sortear, segundosPorRonda, TIPOS, CARGAS } from './partida.js';
-import { MUNDOS, PRODUCTOS, RETOS, RETO, TREN, trenPara, MEDICINA, origen, mundoDe } from './mundos.js';
+import { CARGADO, crearPartida, sortear, segundosPorRonda, TIPOS, CARGAS } from './partida.js';
+import { MUNDOS, PRODUCTOS, RETOS, RETO, TREN, trenPara, MEDICINA, origen } from './mundos.js';
 import { crearEscena, EQUIPO } from './escena.js';
 import { crearArenita } from './arenita.js';
 import { JUEGO } from '../base/config.js';
 import * as Store from '../base/store.js';
 import { alinear, azarDe, leerLugar } from './equipos.js';
 import { crearRed } from './red.js';
-import { ITEMS, CUPO_ITEMS, plan, momento, motivo, monedas } from './tienda.js';
+import { ITEMS, CUPO_ITEMS, plan, ajustar, momento, motivo, monedas } from './tienda.js';
 import { entrarSala, salidaComun, avisoCerrada } from '../base/sala.js';
 import { tableroSala, tarjetaSala, textoCerrada } from '../base/sala-hud.js';
 import { podioEnJuego } from '../base/podio.js';
@@ -38,6 +38,7 @@ const sesion = await iniciarEvaluacion({ raiz: $('inicio'),
 await lista;
 const N = sesion.preguntas.length, respondidas = new Set(sesion.respondidas.map(a => a.pos)), SEG = segundosPorRonda(N), NIVEL_R = sesion.ajustes.rivales || 'normal';
 const st = Object.assign({ fase: 'pregunta', qPos: null, tipo: null, aliados: null, contra: null, marcador: [0, 0], ventas: 0, cansados: 0, cargas: 0, rival: 0, demanda: 0, rondas: 0, tiempoMs: 0, mundo: 0 }, sesion.estadoGuardado || {});
+const mundoDe = () => 0;   /* cada ronda empieza en la base (Costa) */
 const PR = () => MUNDOS[st.mundo].productos;   /* productos del mundo donde va */
 let terminado = false, cerrada = false; const guardar = () => { if (!terminado) sesion.guardarEstado(st); };
 const vel = crearVelocidad({ sesion, st, guardar });   /* solo para el ranking, nunca para la nota */
@@ -46,12 +47,12 @@ portada = false; $('portada').hidden = true; $('tkComoCapa').hidden = true; docu
 
 /* ══════════ Reloj de la partida ══════════
    En la sala es el mismo para todos y no se detiene. Fuera de ella cuenta el tiempo de juego: no corre en pausa ni con la página oculta. */
-let sala = null, comun = false, DURA = JUEGO.sala.duracion(sesion.ajustes, N), hud = null, salaFin = null, mirando = false, listo = false;
+let sala = null, comun = false, DURA0 = 0, DURA = JUEGO.sala.duracion(sesion.ajustes, N), hud = null, salaFin = null, mirando = false, listo = false;
 const arenita = crearArenita($('tkArenita')), quedaS = () => Math.max(0, comun ? sala.inicio / 1000 + DURA - sala.hora() / 1000 : DURA - (st.relojMs || 0) / 1000), ultima = () => comun && !st.agotado ? turno().k === turnos() - 1 : respondidas.size >= N;
 /* Turnos de la sala: el reloj común reparte la partida en turnos iguales; primero la pregunta y luego la batalla, a la vez para todos.
    Lo que alguien no alcanza a responder en su turno queda para después, y no le quita nota. Si el reloj da para más turnos que
    preguntas, salen adicionales del mismo banco, sin repetir: dan poder y puntos, nunca nota. */
-const LECTURA = Number(sesion.ajustes.lectura) || 15; let elPlan = null; const PLAN = () => (elPlan && elPlan.de === DURA ? elPlan : (elPlan = Object.assign(plan(DURA, N, LECTURA, sesion.ajustes.tienda !== 'no', Number(sesion.ajustes.batalla) || 60), { de: DURA }))), turnos = () => PLAN().n;
+const LECTURA = Number(sesion.ajustes.lectura) || 15; let elPlan = null; const PLAN = () => (elPlan && elPlan.de === DURA ? elPlan : (elPlan = Object.assign(ajustar(plan(DURA0 || DURA, N, LECTURA, sesion.ajustes.tienda !== 'no', Number(sesion.ajustes.batalla) || 60), DURA), { de: DURA }))), turnos = () => PLAN().n;
 let yaListos = ''; const turno = () => momento(PLAN(), DURA - quedaS(), yaListos);
 let turnoYa = '';
 function ritmo() {
@@ -72,7 +73,7 @@ function ritmo() {
 }
 /* ══════════ Tienda de ítems ══════════ (tienda.js) */
 let TIRAS = null; const tiras = () => (TIRAS = TIRAS || (E3 ? E3.vitrina(ITEMS.map(i => i.id)) : {})), dibujo = id => { const i = el('i', 'tk-gira'); if (tiras()[id]) i.style.backgroundImage = 'url(' + tiras()[id] + ')'; return i; };
-const misMonedas = () => monedas(puntosSala(), st.monBien || 0, st.gastado || 0), hayTienda = () => comun && !st.agotado && PLAN().ks > 0;
+const misMonedas = () => monedas(puntosSala() - premio() - ruta(), st.monBien || 0, st.gastado || 0), hayTienda = () => comun && !st.agotado && PLAN().ks > 0;
 let dejaOir = null; const cerrarTienda = () => { document.body.classList.remove('en-tienda'); const q = E3 && E3.tienda(); if (q && q.activo) q.cerrar(); };
 function abrirTienda() {
   const c = st.comprados = st.comprados || {}, un = st.unidades = st.unidades || [], g = el('div', 'tk-estantes'), bolsa = el('div', 'tk-bolsa'), mon = el('b', 'tk-monedas'), A = alineacion(), P3 = E3 && E3.tienda(); sonar.tienda(); let botones = [], pidiendo = '';
@@ -117,7 +118,13 @@ function enchufar(A) {   /* al empezar cada batalla */
 }
 /* Pasa lo vendido en la ronda al total guardado */
 let volcado = 0; function volcar() { if (!P || st.fase !== 'arena') return; st.marcador = P.marcador.slice(); st.ventas += P.propias; st.fuera = (st.fuera || 0) + P.fuera; st.cansados += P.cansados; P.propias = P.fuera = P.cansados = 0; volcado = performance.now(); }
-const puntosSala = () => Math.max(0, st.ventas + (P && st.fase === 'arena' ? P.propias : 0) - (st.salaBase || 0));
+/* Al llegar a 30 objetos recogidos en la partida, 1 punto más para el ranking, una sola vez (no para la nota) */
+const COLECCION = 30, premio = () => (st.juntos || 0) >= COLECCION ? 1 : 0;
+/* Las tres misiones: 5 puntos más, una sola vez */
+const ruta = () => [1, 2, 3].every(a => (st.mis || {})[a]) ? 5 : 0;
+/* La última ronda es el Gran Mercado: todos en la Costa, túneles cerrados, todo vale doble y rivales más fuertes */
+const esFinal = () => !st.agotado && ultima() && (comun ? turnos() : N) >= 3;
+const puntosSala = () => Math.max(0, st.ventas + (P && st.fase === 'arena' ? P.propias : 0) - (st.salaBase || 0)) + premio() + ruta();
 function vigilar() {
   if (!listo || terminado || cerrada) return; const q = st.agotado ? 0 : quedaS(); arenita.pon(q, DURA); if (st.agotado) return;
   if (q <= 60 && q > 0 && !st.aviso60) { st.aviso60 = true; if (st.fase === 'arena' && capa.hidden) gran('¡QUEDA 1 MINUTO!', 'Vende todo lo que puedas', null, 2000); }
@@ -129,7 +136,7 @@ function agotar() {
   const b = card.querySelector('.tk-ir'); if (b) b.textContent = faltan ? 'SIGUIENTE ▸' : 'VER MI RESULTADO ▸';
   if (!capa.hidden && st.fase === 'pregunta' && st.exAct == null) card.prepend(el('p', 'tk-cerro', 'El mercado cerró. Responde sin prisa: esto es para tu nota.'));
   if (st.exAct != null && st.fase === 'pregunta') { st.exAct = null; guardar(); tablero(true); capa.hidden = true; siguiente(); return; }   /* la adicional abierta ya no cuenta */
-  if (enRonda) { if (P) { P.quedan = 0; P.fin = true; } st.rondas++; st.fase = 'entre'; quedaFin = 2.8; gran('¡SE ACABÓ EL TIEMPO!', faltan ? 'Ahora responde lo que te falta, sin prisa' : 'Vendiste ' + (comun ? puntosSala() : st.ventas) + ' puntos', null, 2800); }
+  if (enRonda) { if (P) { P.quedan = 0; P.fin = true; } st.rondas++; st.fase = 'entre'; quedaFin = 2.8; const df = st.marcador[0] - st.marcador[1]; if (enFinal && df > 0 && E3) E3.fiesta(); gran(!enFinal ? '¡SE ACABÓ EL TIEMPO!' : df > 0 ? '¡GANARON EL GRAN MERCADO!' : df < 0 ? 'GANARON LOS RIVALES' : '¡EMPATE EN EL GRAN MERCADO!', (enFinal ? st.marcador[0] + ' a ' + st.marcador[1] + '. ' : '') + (faltan ? 'Ahora responde lo que te falta, sin prisa' : 'Vendiste ' + (comun ? puntosSala() : st.ventas) + ' puntos'), null, 2800); }
   guardar(); tablero(true);
 }
 setInterval(vigilar, 200);
@@ -147,7 +154,8 @@ const elegir = () => new Promise(elegido => {
 });
 /* La plaza se ve quieta detrás de la pregunta */
 let alineada = null;
-function preparar() { if (!st.tipo) return; const A = alineada = alineacion(); if (comun && !st.agotado) st.demanda = Math.floor(azarDe(sala.id + 'd' + turno().k)() * 3); P = crearPartida({ ...(A ? { equipo: A.equipo, azar: azarDe(sala.id + A.m.g + '.' + turno().k) } : {}), tipo: st.tipo, bolsa: comun ? st.bolsa || {} : {}, nivel: NIVEL_R, marcador: st.marcador, cargas: st.cargas, cargaRival: st.rival, segundos: st.agotado ? 0 : comun ? turno().falta : Math.min(SEG, quedaS()), demanda: st.demanda, mundo: st.mundo, aliados: st.aliados, contra: st.contra }); P.u.forEach(u => { u.x0 = u.x; u.z0 = u.z; }); vista = st.mundo; $('tkPaso').hidden = true; if (E3) { E3.mundo(st.mundo); E3.unidades(P); } nombres(); tablero(true); }
+let enFinal = false;
+function preparar() { if (!st.tipo) return; enFinal = st.fase === 'arena' && esFinal(); const A = alineada = alineacion(); if (comun && !st.agotado) st.demanda = Math.floor(azarDe(sala.id + 'd' + turno().k)() * 3); if (E3) setTimeout(verMisiones); P = crearPartida({ ...(A ? { equipo: A.equipo, azar: azarDe(sala.id + A.m.g + '.' + turno().k) } : {}), tipo: st.tipo, bolsa: comun ? st.bolsa || {} : {}, nivel: NIVEL_R, marcador: st.marcador, cargas: st.cargas, cargaRival: st.rival, segundos: st.agotado ? 0 : comun ? turno().falta : Math.min(SEG, quedaS()), demanda: st.demanda, mundo: st.mundo, final: enFinal, aliados: st.aliados, contra: st.contra }); P.u.forEach(u => { u.x0 = u.x; u.z0 = u.z; }); vista = st.mundo; $('tkPaso').hidden = true; if (E3) { E3.mundo(st.mundo); E3.unidades(P); E3.cerrar(enFinal); } document.body.classList.toggle('gran-mercado', enFinal); nombres(); tablero(true); }
 function siguiente() {
   if (cerrada || terminado || (comun && !st.agotado)) return; const p = sesion.preguntas.find(x => !respondidas.has(x.pos)); if (!p) return finalizar();   /* las adicionales son solo de la sala: en tareas y sin sala se responden las que fijó el docente */
   const i = respondidas.size, m = mundoDe(i, N); st.fase = 'pregunta'; st.qPos = p.pos; if (!P || (m !== st.mundo && !st.agotado)) { st.mundo = m; preparar(); } guardar(); tablero(true); preguntar(p, i + 1);
@@ -178,29 +186,35 @@ function presentar() {
   const m = el('div', 'medio'); m.append(el('span', null, 'RIVALES'), el('i', null, '⇅'), el('span', null, 'TU EQUIPO')); const c = el('p', 'cuenta', 'El mercado abre en '); c.append(n); v.replaceChildren(fila(1), m, fila(0), c); v.hidden = false; presentando = { t: 3.4, n };
 }
 function empezarRonda() { if (cerrada || terminado) return; celebra.limpiar(); capa.hidden = true; const primera = !st.rondas && st.fase === 'listo'; st.fase = 'arena'; guardar(); preparar(); if (comun) enchufar(alineada); if (primera) presentar(); cuenta = st.rondas ? 1.4 : 3; espera = 0; acum = 0; ultimo = performance.now(); }
-function acabarRonda() { if (comun && !st.agotado) return;   /* en la sala manda el turno común */ volcar(); st.cargas = P.u[0].cargas; st.rival = 0; st.rondas++; st.fase = 'entre'; guardar(); sonar.fin(); const d = st.marcador[0] - st.marcador[1]; gran(ultima() ? '¡TERMINÓ EL MERCADO!' : d > 0 ? '¡VAN GANANDO!' : d < 0 ? 'VAN PERDIENDO' : 'EMPATE', st.marcador[0] + ' a ' + st.marcador[1], null, 1900); quedaFin = 1.9; }
+function acabarRonda() { if (comun && !st.agotado) return;   /* en la sala manda el turno común */ volcar(); st.cargas = P.u[0].cargas; st.rival = 0; st.rondas++; st.fase = 'entre'; guardar(); sonar.fin(); const d = st.marcador[0] - st.marcador[1]; if (enFinal && d > 0 && E3) E3.fiesta(); gran(enFinal ? d > 0 ? '¡GANARON EL GRAN MERCADO!' : d < 0 ? 'GANARON LOS RIVALES' : '¡EMPATE EN EL GRAN MERCADO!' : ultima() ? '¡TERMINÓ EL MERCADO!' : d > 0 ? '¡VAN GANANDO!' : d < 0 ? 'VAN PERDIENDO' : 'EMPATE', st.marcador[0] + ' a ' + st.marcador[1], null, 1900); quedaFin = 1.9; }
 const PASO = 1 / 60; let acum = 0;
 /* Lo lejano se oye más bajo y lo que está escondido no se delata */
 const cerca = (x, z) => Math.max(0, 1 - Math.hypot(x - P.u[0].x, z - P.u[0].z) / 13), oye = u => u.humano ? 1 : P.seVe(u) || u.eq === 0 ? cerca(u.x, u.z) * 0.45 : 0;
 if (E3) E3.alPisar = () => sonar.paso();
 function sucesos() {
   for (const e of P.eventos.splice(0)) { const u = e.u, yo = u && u.humano, aqui = e.w === P.vista; if (E3 && aqui) E3.suceso(e); if (!aqui && e.k !== 'vender' && !yo) continue;   /* lo de otras plazas no se ve ni se oye */
-    if (e.k === 'tomar' && yo) sonar.tomar(); else if (e.k === 'lanzar') { const a = oye(u); if (a > 0.08) sonar.lanzar(u.tipo, a); } else if (e.k === 'cae') { const a = cerca(e.x, e.z) * 0.6; if (a > 0.1) sonar.cae(e.tipo, a); } else if (e.k === 'vuelve') { if (yo) sonar.vuelve(); } else if (e.k === 'toque' && (yo || e.por.humano)) { sonar.choque(e.por.tipo); flota(e.x, 1.6, e.z, '-' + e.dano, yo); }
-    else if (e.k === 'vender') { if (aqui) (u.eq ? sonar.rival : () => sonar.vender(e.n))(); const m = document.querySelector(u.eq ? '.tk-marca.suya' : '.tk-marca.mia'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube'); if (aqui) flota(u.x, 2, u.z, '+' + e.v + (yo && e.x ? ' ¡de otra región!' : ''), u.eq === 1); }
-    else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), (u.carga.length ? 'Lo que traes vale doble aquí' : 'Lo de aquí vale doble en otra región') + ' · Reto: ' + RETOS[e.w].nombre, null, 2200); $('tkGran').classList.add('chico'); } }
+    if (e.k === 'tomar' && yo) { sonar.tomar(); st.juntos = (st.juntos || 0) + 1; if (st.juntos === COLECCION) { gran('¡' + st.juntos + ' OBJETOS!', '+1 punto adicional para el ranking', null, 2400); $('tkGran').classList.add('chico'); sonar.vender(4); guardar(); } verColeccion(); } else if (e.k === 'lanzar') { const a = oye(u); if (e.hasta >= CARGADO) { if (E3 && aqui) E3.cargado(u.x, u.z, u.dx, u.dz); sonar.sube ? sonar.sube(a) : sonar.carga(a); } if (a > 0.08) sonar.lanzar(u.tipo, a); } else if (e.k === 'cae') { const a = cerca(e.x, e.z) * 0.6; if (a > 0.1) sonar.cae(e.tipo, a); } else if (e.k === 'vuelve') { if (yo) sonar.vuelve(); } else if (e.k === 'toque' && (yo || e.por.humano)) { sonar.choque(e.por.tipo); flota(e.x, 1.6, e.z, '-' + e.dano, yo); }
+    else if (e.k === 'vender') { if (yo && llevaMed) cumplida(2); if (yo) llevaMed = false;  if (aqui) (u.eq ? sonar.rival : () => sonar.vender(e.n))(); const m = document.querySelector(u.eq ? '.tk-marca.suya' : '.tk-marca.mia'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube'); if (aqui) flota(u.x, 2, u.z, '+' + e.v + (yo && e.x ? ' ¡de otra región!' : ''), u.eq === 1); }
+    else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), e.w ? 'Misión: ' + RETOS[e.w].nombre : u.carga.length ? 'Lo que traes vale doble aquí. Luego elige otra región' : porHacer(), null, 2200); $('tkGran').classList.add('chico'); } }
     else if (e.k === 'sube') { sonar.carga(yo ? 1 : 0.4); flota(u.x, 2, 0, '+' + e.v + ' al tren', u.eq === 1); }
-    else if (e.k === 'gana') { (u.eq ? sonar.rival : () => sonar.vender(4))(); if (yo) { gran(RETOS[1].logro, '+' + e.v + ' puntos. ' + RETOS[1].eco, null, 2400); $('tkGran').classList.add('chico'); } else flota(u.x, 2, u.z, '+' + e.v + ' del tren', u.eq === 1); }
+    else if (e.k === 'gana') { (u.eq ? sonar.rival : () => sonar.vender(4))(); if (yo) { cumplida(1); gran(RETOS[1].logro, '+' + e.v + ' puntos. ' + RETOS[1].eco + ' Vuelves a la base…', null, 2600); $('tkGran').classList.add('chico'); } else flota(u.x, 2, u.z, '+' + e.v + ' del tren', u.eq === 1); }
     else if (e.k === 'aporta') { sonar.mezcla(yo ? 1 : 0.35); flota(u.x, 2, u.z, '+ ' + PRODUCTOS[e.i].nombre, u.eq === 1); }
     else if (e.k === 'hecha') { if (!u.eq) { sonar.item('seguro', aqui ? 0.9 : 0.4); gran(RETOS[2].logro, aqui ? RETOS[2].eco : 'Tu equipo la preparó en la Amazonía', null, 2200); $('tkGran').classList.add('chico'); } else flota(0, 2.4, -2, 'Medicina rival', true); }
-    else if (e.k === 'reto') { const r = RETOS[e.r]; sonar.item(r.son, 0.9); if (u.eq === 0) { gran(r.logro, r.eco, null, 2600); $('tkGran').classList.add('chico'); } else flota(0, 2.6, 0, 'Rivales: ' + r.nombre, true); }
+    else if (e.k === 'reto') { if (e.r === 3 && !u.eq && P.u[0].w === 3) cumplida(3); const r = RETOS[e.r]; sonar.item(r.son, 0.9); if (u.eq === 0) { gran(r.logro, r.eco + (e.r === 3 && P.u[0].w === 3 ? '. Vuelves a la base…' : ''), null, 2600); $('tkGran').classList.add('chico'); } else flota(0, 2.6, 0, 'Rivales: ' + r.nombre, true); }
     else if (e.k === 'item') { const it = ITEMS[e.i]; sonar.item(it.id, yo ? 1 : 0.35 + cerca(u.x, u.z) * 0.5); if (yo) { gran(it.nombre.toUpperCase(), it.eco, null, 2200); $('tkGran').classList.add('chico'); } else flota(u.x, 2.6, u.z, it.nombre, u.eq === 1); }
     else if (e.k === 'poder') { sonar.poder(u.tipo, yo ? 1 : 0.3 + cerca(u.x, u.z) * 0.35); if (yo) { gran(TIPOS[u.tipo].poder.toUpperCase(), TIPOS[u.tipo].eco, null, 2200); $('tkGran').classList.add('chico'); } else flota(u.x, 2.4, u.z, '⚡ ' + TIPOS[u.tipo].poder, u.eq === 1); }
     else if (e.k === 'cansado') { sonar.cansado(yo ? 1 : 0.25 + cerca(u.x, u.z) * 0.4); if (yo) gran('SIN ENERGÍA', 'Vuelves en 3 segundos', null, 2400); else flota(u.x, 1.8, u.z, 'SIN ENERGÍA', u.eq === 0); } }
 }
 /* Al entrar en un túnel: se tapa la pantalla con el color del destino y, a mitad del viaje, cambia la plaza */
 let vista = -1;
-const donde = () => { const m = MUNDOS[P ? P.vista : st.mundo], d = $('tkDonde'); d.textContent = m.nombre; d.style.setProperty('--c', m.color); d.hidden = !st.tipo; };
+const donde = () => { const m = MUNDOS[P ? P.vista : st.mundo], d = $('tkDonde'); d.textContent = enFinal ? 'GRAN MERCADO' : m.nombre; d.style.setProperty('--c', enFinal ? '#c98a00' : m.color); d.hidden = !st.tipo; };
 function cambiarPlaza() { vista = P.vista; if (E3) { E3.mundo(vista); E3.llega(P.u[0]); } donde(); }
+/* Misiones de esta partida: al cumplir una se marca y el estudiante vuelve a la base */
+let llevaMed = false;
+const verMisiones = () => { const m = st.mis || {}; $('tkMis').replaceChildren(...[1, 2, 3].map(a => { const s = el('span', m[a] ? 'ya' : '', (m[a] ? '✓ ' : '') + MUNDOS[a].nombre + (m[a] > 1 ? ' ×' + m[a] : '')); s.style.setProperty('--c', MUNDOS[a].color); return s; })); const c = el('span', premio() ? 'ya' : ''); c.id = 'tkCol'; c.style.setProperty('--c', '#c98a00'); $('tkMis').append(c); verColeccion(); if (E3) E3.misiones(m); };
+const verColeccion = () => { const c = $('tkCol'); if (!c) return; const j = st.juntos || 0; c.textContent = (premio() ? '✓ ' : '') + 'Objetos ' + Math.min(j, COLECCION) + '/' + COLECCION + (premio() ? ' · +1' : ''); c.className = premio() ? 'ya' : ''; };
+const porHacer = () => { const f = [1, 2, 3].filter(a => !(st.mis || {})[a]).map(a => MUNDOS[a].nombre); return f.length ? 'Te falta: ' + f.join(', ') : '¡RUTA COMPLETA! +5 puntos. Prepárate para el Gran Mercado final'; };
+function cumplida(a) { st.mis = st.mis || {}; st.mis[a] = (st.mis[a] || 0) + 1; P.u[0].regreso = 1.6; guardar(); verMisiones(); }
 function tapar(a) { const v = $('tkPaso'), n = v.cloneNode(true); n.style.setProperty('--c', MUNDOS[a].color); n.firstElementChild.textContent = MUNDOS[a].nombre; n.hidden = false; n.addEventListener('animationend', () => { n.hidden = true; }); v.replaceWith(n); }
 let refresco = 0;
 function cuadro(now) {
@@ -211,7 +225,7 @@ function cuadro(now) {
   if (P && !document.hidden) {
     if (!pausado && !mirando && !cerrada && st.fase === 'arena') {
       if (presentando) { presentando.t -= dt; const s = Math.ceil(presentando.t - 0.4); if (s > 0 && presentando.n.textContent !== String(s)) { presentando.n.textContent = s; sonar.cuenta(); } if (presentando.t <= 0) { presentando = null; $('tkVersus').hidden = true; } }
-      else if (cuenta > 0) { espera -= dt; if (espera <= 0) { if (cuenta === 3) gran(st.quedo ? 'ESA QUEDA PARA EL FINAL' : ultima() ? '¡ÚLTIMA RONDA!' : '¡AL MERCADO!', st.quedo ? 'La respondes al terminar la partida, sin prisa' : ultima() ? (comun ? 'Vende hasta que el reloj llegue a cero' : 'Vende todo lo que puedas') : PRODUCTOS[P.demanda].nombre + ' se vende al doble', PRODUCTOS[P.demanda].id, ultima() || st.quedo ? 2300 : 1600), st.quedo = false; cuenta--; espera = cuenta === 2 ? 1.1 : 0.45; (cuenta ? sonar.cuenta : sonar.salida)(); } }
+      else if (cuenta > 0) { espera -= dt; if (espera <= 0) { if (cuenta === 3) gran(st.quedo ? 'ESA QUEDA PARA EL FINAL' : enFinal ? '¡GRAN MERCADO FINAL!' : ultima() ? '¡ÚLTIMA RONDA!' : '¡AL MERCADO!', st.quedo ? 'La respondes al terminar la partida, sin prisa' : enFinal ? 'Todos en la Costa. Todo se vende al doble' : ultima() ? (comun ? 'Vende hasta que el reloj llegue a cero' : 'Vende todo lo que puedas') : PRODUCTOS[P.demanda].nombre + ' se vende al doble', PRODUCTOS[P.demanda].id, ultima() || st.quedo ? 2300 : 1600), st.quedo = false; cuenta--; espera = cuenta === 2 ? 1.1 : 0.45; (cuenta ? sonar.cuenta : sonar.salida)(); } }
       else { acum += dt; let n = 0; if (compartida && red) red.tic(); while (acum >= PASO && n++ < 8 && !P.fin) { acum -= PASO; st.tiempoMs += PASO * 1000; P.paso(PASO, mando()); if (raton.baja) disparaRaton(); } if (n > 8) acum = 0; alfa = Math.min(1, acum / PASO); if (P.vista !== vista) cambiarPlaza(); sucesos(); const s = Math.ceil(P.quedan); if (s !== cuadro.s) { cuadro.s = s; if (s <= 5 && s > 0 && !ultima()) sonar.cuenta(); } if (P.fin) acabarRonda(); }
     } else if (!pausado && !mirando && !cerrada && st.fase === 'entre') { quedaFin -= dt; if (quedaFin <= 0) { st.fase = 'pasa'; siguiente(); } }
     const p3 = E3 && st.fase === 'tienda' && !capa.hidden ? E3.tienda() : null; if (p3 && p3.activo) p3.cuadro(dt); else if (E3) { E3.render(P, now / 1000, pausado ? 0 : dt, { alfa, apunta: apunta() }); colocar(); }
@@ -224,22 +238,26 @@ function cuadro(now) {
 const teclas = new Set(), pal = { x: 0, z: 0, id: null }, tira = { x: 0, z: 0, id: null, lejos: false }, raton = { x: 0, y: 0, hay: false, baja: false };
 const enArena = () => P && !presentando && !mirando && st.fase === 'arena' && cuenta <= 0 && capa.hidden && !pausado && !cerrada && !P.fin;
 function mando() { let x = pal.x, z = pal.z; if (teclas.has('a') || teclas.has('arrowleft')) x--; if (teclas.has('d') || teclas.has('arrowright')) x++; if (teclas.has('w') || teclas.has('arrowup')) z--; if (teclas.has('s') || teclas.has('arrowdown')) z++; return { x, z }; }
-function soltarTodo() { teclas.clear(); pal.x = pal.z = 0; pal.id = tira.id = null; tira.lejos = raton.baja = false; document.querySelectorAll('.tk-palanca i,.tk-boton.tirar i').forEach(i => { i.style.transform = ''; }); }
+/* Mantener 3 segundos (barra espaciadora, botón rojo o clic) y soltar: lanzamiento cargado */
+const CARGA_S = 3, cg = { desde: 0, sono: false };
+const cargaYa = () => cg.desde ? Math.min(1, (performance.now() - cg.desde) / 1000 / CARGA_S) : 0, empiezaCarga = () => { if (enArena()) { cg.desde = performance.now(); cg.sono = false; } }, sueltaCarga = () => { const c = cargaYa() >= 1; cg.desde = 0; return c && P && P.u[0].tiros >= 1 ? CARGADO : 0; };
+function verCarga() { const c = enArena() && !P.u[0].fuera && P.u[0].w >= 0 ? cargaYa() : 0, n = $('tkCarga'); if (!c) { if (P && (P.u[0].fuera || P.u[0].w < 0)) cg.desde = 0; n.hidden = true; return; } n.hidden = c < 0.12; if (c >= 1 && !cg.sono) { cg.sono = true; sonar.carga(1); } n.classList.toggle('lista', c >= 1); n.style.setProperty('--c', Math.round(c * 360) + 'deg'); const q = E3.aPantalla(P.u[0].x, 0.8, P.u[0].z); n.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-50%)`; }
+function soltarTodo() { cg.desde = 0; teclas.clear(); pal.x = pal.z = 0; pal.id = tira.id = null; tira.lejos = raton.baja = false; document.querySelectorAll('.tk-palanca i,.tk-boton.tirar i').forEach(i => { i.style.transform = ''; }); }
 const haciaRaton = () => { const q = E3 && E3.enSuelo(raton.x, raton.y); return q && { x: q.x - P.u[0].x, z: q.z - P.u[0].z }; };
 function apunta() { if (!enArena()) return null; if (tira.lejos) return { x: tira.x, z: tira.z, fuerte: true, fijo: true }; if (!raton.hay) return null; const h = haciaRaton(); return h && Math.hypot(h.x, h.z) > 0.2 ? { ...h, fuerte: raton.baja } : null; }
 const soltarRaton = () => { raton.baja = false; };
-function disparaRaton() { const h = haciaRaton(); if (h) P.lanzar(h.x, h.z, Math.hypot(h.x, h.z)); }
+function disparaRaton(mas = 0) { const h = haciaRaton(); if (h) P.lanzar(h.x, h.z, Math.hypot(h.x, h.z) + mas); }
 addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName || '') || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase();
-  if (k === 'p' && st.fase === 'arena' && !e.repeat) return pausar(); if (!enArena()) return; if (/^(arrow|[wasd]$)/.test(k)) { teclas.add(k); e.preventDefault(); } else if (e.code === 'Space') { e.preventDefault(); P.lanzarSolo(); } else if ((k === 'e' || k === 'q') && !e.repeat) usarPoder(); else if ((k === '1' || k === '2') && !e.repeat) usarItem(k - 1); });
-addEventListener('keyup', e => teclas.delete(e.key.toLowerCase())); addEventListener('blur', soltarTodo);
+  if (k === 'p' && st.fase === 'arena' && !e.repeat) return pausar(); if (!enArena()) return; if (/^(arrow|[wasd]$)/.test(k)) { teclas.add(k); e.preventDefault(); } else if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && !cg.desde) { P.lanzarSolo(); empiezaCarga(); } } else if ((k === 'e' || k === 'q') && !e.repeat) usarPoder(); else if ((k === '1' || k === '2') && !e.repeat) usarItem(k - 1); });
+addEventListener('keyup', e => { teclas.delete(e.key.toLowerCase()); if (e.code === 'Space' && cg.desde) { const m = sueltaCarga(); if (m && enArena()) P.lanzarSolo(m); } }); addEventListener('blur', soltarTodo);
 const tactil = si => document.body.classList.toggle('tactil', si); tactil(matchMedia('(pointer: coarse)').matches);
 addEventListener('pointerdown', e => { if (e.pointerType === 'touch') { tactil(true); raton.hay = false; } }, true);
 $('tkEscena').addEventListener('pointermove', e => { if (e.pointerType !== 'touch') { raton.x = e.clientX; raton.y = e.clientY; raton.hay = true; } });
-$('tkEscena').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.button || !enArena()) return; raton.x = e.clientX; raton.y = e.clientY; raton.hay = raton.baja = true; disparaRaton(); }); addEventListener('pointerup', e => { if (e.pointerType !== 'touch') raton.baja = false; });
+$('tkEscena').addEventListener('pointerdown', e => { if (e.pointerType === 'touch' || e.button || !enArena()) return; raton.x = e.clientX; raton.y = e.clientY; raton.hay = raton.baja = true; disparaRaton(); empiezaCarga(); }); addEventListener('pointerup', e => { if (e.pointerType === 'touch') return; if (raton.baja && cg.desde) { const m = sueltaCarga(); if (m && enArena()) disparaRaton(m); } raton.baja = false; });
 function palanca(caja, o, alSoltar) { const bola = caja.querySelector('i'), lee = e => { const r = caja.getBoundingClientRect(), R = r.width / 2; let x = (e.clientX - r.left - R) / (R * 0.8), z = (e.clientY - r.top - R) / (R * 0.8); const l = Math.hypot(x, z); if (l > 1) { x /= l; z /= l; } o.x = x; o.z = z; o.lejos = l > 0.32; bola.style.transform = `translate(${x * R * 0.6}px,${z * R * 0.6}px)`; };
   caja.addEventListener('pointerdown', e => { o.id = e.pointerId; try { caja.setPointerCapture(e.pointerId); } catch (x) {} lee(e); e.preventDefault(); }); caja.addEventListener('pointermove', e => { if (e.pointerId === o.id) lee(e); });
   const fin = e => { if (e.pointerId !== o.id) return; if (alSoltar && e.type === 'pointerup') alSoltar(); o.id = null; o.x = o.z = 0; o.lejos = false; bola.style.transform = ''; }; caja.addEventListener('pointerup', fin); caja.addEventListener('pointercancel', fin); }
-palanca($('tkMover'), pal); palanca($('tkTirar'), tira, () => { if (!enArena()) return; tira.lejos ? P.lanzar(tira.x, tira.z, Math.hypot(tira.x, tira.z) * TIPOS[st.tipo].tiro.alcance) : P.lanzarSolo(); });
+palanca($('tkMover'), pal); $('tkTirar').addEventListener('pointerdown', empiezaCarga); palanca($('tkTirar'), tira, () => { const m = sueltaCarga(); if (!enArena()) return; tira.lejos ? P.lanzar(tira.x, tira.z, Math.hypot(tira.x, tira.z) * TIPOS[st.tipo].tiro.alcance + m) : P.lanzarSolo(m); });
 function usarPoder() { if (enArena() && !P.poder()) sonar.nada(); } $('tkPoder').addEventListener('pointerdown', e => { e.preventDefault(); usarPoder(); });
 $('tkMudo').textContent = estaMudo() ? '🔇' : '🔊'; $('tkMudo').addEventListener('click', e => { $('tkMudo').textContent = alternarMudo() ? '🔇' : '🔊'; e.currentTarget.blur(); });
 function pausar() { if (terminado) return; pausado = !pausado; soltarTodo(); $('tkPausa').textContent = pausado ? '▶' : '⏸'; const g = $('tkGran'); g.classList.remove('va'); g.textContent = pausado ? 'PAUSA' : ''; g.style.opacity = pausado ? 1 : ''; } $('tkPausa').addEventListener('click', e => { pausar(); e.currentTarget.blur(); });
@@ -259,10 +277,19 @@ function pasoMision() {
     if (r.cobro[0]) return ['bien', '¡Cobra ' + r.cobro[0] + ' puntos en la estación ' + (r.lado > 0 ? '→' : '←')]; if (f > 0) return [f < 4 ? 'mal' : '', f < 4 ? '¡Cuidado con la vía!' : 'Llega en ' + Math.ceil(f) + ' s: junta productos'];
     if (trenPara(r)) return r.carga[0] >= TREN.cupo ? ['bien', 'Tu vagón va lleno. Sale en ' + Math.ceil(s) + ' s'] : [yo.carga.length ? 'bien' : '', (yo.carga.length ? '¡Súbelos al tren! ' : 'Trae productos. ') + r.carga[0] + '/' + TREN.cupo + ' · sale en ' + Math.ceil(s) + ' s'];
     return r.carga[0] ? ['bien', 'Tu carga va en camino: ' + r.carga[0] * TREN.paga + ' puntos'] : ['pausa', 'El tren ya salió']; }
-  if (yo.carga.includes(MEDICINA)) return ['bien', '¡Véndela en tu puesto: 9 puntos!']; if (r.hace[0] > 0) return ['bien', 'Preparando… ' + Math.ceil(r.hace[0]) + ' s'];
+  if (yo.carga.includes(MEDICINA)) return ['bien', '¡Ya la tienes! Véndela en tu puesto: 9 puntos']; if (r.hace[0] > 0) return ['bien', 'Preparando… sale junto a la olla en ' + Math.ceil(r.hace[0]) + ' s'];
+  if (medicina()) return yo.carga.length >= 3 ? ['mal', 'Llevas 3 productos: vende y vuelve por ella'] : ['bien', '¡Lista! Pasa por encima para cogerla'];
   return [yo.carga.some(k => origen(k) === 2 && !(r.hay[0] & 1 << k % 3)) ? 'bien' : '', yo.carga.some(k => origen(k) === 2 && !(r.hay[0] & 1 << k % 3)) ? '¡Llévalo a la olla!' : 'Trae uno de cada uno', r.hay[0]];
 }
+const medicina = () => P.productos.filter(q => q.w === 2 && q.k === MEDICINA && q.t > 0.4).sort((a, b) => Math.hypot(a.x - P.u[0].x, a.z - P.u[0].z) - Math.hypot(b.x - P.u[0].x, b.z - P.u[0].z))[0];
+/* rótulo sobre la medicina que espera en el suelo; si queda fuera de la pantalla, se pega al borde e indica hacia dónde ir */
+function senalar() {
+  const n = $('tkCoge'), m = P.vista === 2 && !P.u[0].fuera && !P.u[0].carga.includes(MEDICINA) ? medicina() : null; n.hidden = !m; if (!m) return;
+  const q = E3.aPantalla(m.x, 1.15, m.z), x = Math.max(62, Math.min(innerWidth - 62, q.x)), y = Math.max(96, Math.min(innerHeight - 90, q.y)), f = q.x < x - 8 ? '←' : q.x > x + 8 ? '→' : q.y < y - 8 ? '↑' : '↓', t = P.u[0].carga.length >= 3 ? 'MEDICINA ' + f : 'CÓGELA ' + f;
+  if (n.textContent !== t) n.textContent = t; n.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) translate(-50%,-100%)`;
+}
 function letrero() {
+  senalar(); verCarga(); if (P.u[0].carga.includes(MEDICINA)) llevaMed = true; else if (P.u[0].fuera) llevaMed = false;
   if (P.vista % 3) { const [c, t, h] = pasoMision(), k = P.vista + c + t + h; if (k !== txtReto) { txtReto = k; nReto.className = c; nReto.replaceChildren(el('b', null, RETOS[P.vista].nombre)); if (h !== undefined) { const f = el('span', 'pide'); [6, 7, 8].forEach(q => { const i = foto(FOTOS[PRODUCTOS[q].id] || ''); i.className = h & 1 << q % 3 ? 'ya' : ''; f.append(i); }); nReto.append(f); } nReto.append(el('span', null, t)); }
     const q = E3.aPantalla(0, 0, P.vista === 1 ? 2.1 : 1.9); nReto.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,${P.vista === 1 ? '30' : '0'}%)`; return; }
   const r = P.retos[P.vista], R = RETOS[P.vista], yo = P.u[0], en = P.u.filter(u => u.w === P.vista && !u.fuera && Math.hypot(u.x, u.z) < RETO.r), nos = en.filter(u => !u.eq).length, pelea = nos > 0 && nos <= en.length - nos, mio = en.includes(yo);
@@ -282,17 +309,17 @@ function tablero(todo) {
 function cerrarPartida(porSala) { cerrarTienda(); if (dejaOir) { dejaOir(); dejaOir = null; } if (hud) hud.quitar(); if (red) red.cerrar(); if (terminado || cerrada) return; capa.hidden = true; $('tkVersus').hidden = true; if (respondidas.size >= N) { volcar(); finalizar(); return; } volcar(); vel.interrumpir(); guardar(); cerrada = true; if (porSala === true) { avisoCerrada(textoCerrada(respondidas.size, N)); sesion.esperarNota(); } else sesion.tarea ? avisoPlazo(respondidas.size, N) : avisoTiempo(respondidas.size, N); }
 sesion.alCerrarse(() => cerrarPartida());
 function conectarSala() {
-  sala.alCambiar(s => { if (s) { vistaSala = s; if (s.ya) yaListos = s.ya; } }); comun = !sala.solo; if (comun) { DURA = sala.dura || DURA; if (st.salaId !== sala.id) { st.salaId = sala.id; st.salaBase = st.ventas; st.marcador = [0, 0]; st.agotado = st.aviso60 = false; st.monBien = st.gastado = 0; st.bolsa = {}; st.comprados = {}; st.unidades = []; st.listoEn = null; st.abre = null; /* una pregunta abierta en una partida anterior no arrastra su tiempo */ guardar(); } }
+  sala.alCambiar(s => { if (s) { vistaSala = s; if (s.ya) yaListos = s.ya; if (comun && s.id === sala.id && s.dura && s.dura !== DURA && !st.agotado) { const d = Math.round((s.dura - DURA) / 60); DURA0 = s.dura0 || DURA0; DURA = s.dura; if (listo && P && st.fase === 'arena' && d) { gran((d > 0 ? '+ ' : '− ') + Math.abs(d) + (Math.abs(d) === 1 ? ' MINUTO' : ' MINUTOS'), 'Tu docente cambió el tiempo de la partida', null, 2200); $('tkGran').classList.add('chico'); } } } }); comun = !sala.solo; if (comun) { DURA = sala.dura || DURA; DURA0 = sala.dura0 || DURA; if (st.salaId !== sala.id) { st.salaId = sala.id; st.salaBase = st.ventas; st.marcador = [0, 0]; st.agotado = st.aviso60 = false; st.monBien = st.gastado = 0; st.bolsa = {}; st.comprados = {}; st.unidades = []; st.mis = {}; st.juntos = 0; st.listoEn = null; st.abre = null; /* una pregunta abierta en una partida anterior no arrastra su tiempo */ guardar(); } }
   hud = tableroSala(sala, { alTerminar: s => { salaFin = s; } }); sala.alCerrarse(() => cerrarPartida(true));
   sala.mover(() => ({ lugar: 0, dx: (st.listoEn || [0])[0], dy: (st.listoEn || [0, 0])[1], puntos: puntosSala(), prog: respondidas.size / N, llegada: 0 }), dormirOculto);
   podioEnJuego({ sala, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel, jugando: () => !terminado && !cerrada, ocupado: () => !capa.hidden, alAbrir() { mirando = true; soltarTodo(); }, alCerrar() { mirando = false; ultimo = performance.now(); } });
 }
 async function finalizar() {
   if (terminado) return; st.fase = 'fin'; guardar(); terminado = true; if (red) red.cerrar(); musica(0); const salaTermina = sala ? sala.terminar() : null, /* en paralelo: no demora ni condiciona la nota */ [a, b] = st.marcador, sg = Math.round(st.tiempoMs / 1000), tiempo = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
-  const res = await sesion.terminar({ metricas: { ...vel.metrica(), ventas: st.ventas, cansados: st.cansados, timeMs: Math.round(st.tiempoMs) } });
+  const res = await sesion.terminar({ metricas: { ...vel.metrica(), ventas: st.ventas + premio() + ruta(), cansados: st.cansados, timeMs: Math.round(st.tiempoMs) } });
   if (hud) hud.quitar(); $('juego').hidden = true; document.body.classList.add('en-final');
   sesion.mostrarResumen($('final'), res, { titulo: a > b ? '¡GANÓ TU EQUIPO!' : a < b ? 'GANARON LOS RIVALES' : '¡EMPATE EN LA PLAZA!', subtitulo: 'Tu equipo vendió ' + a + ' y los rivales, ' + b + '.', datos: [[a + ' a ' + b, 'Marcador'], [st.ventas, 'Tus ventas'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [tiempo, 'Tiempo en la plaza']],
-    extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Comerciante', TIPOS[st.tipo].nombre], ['Tus ventas', st.ventas], ...(st.extras && st.extras.length ? [['Preguntas adicionales acertadas (no cambian la nota)', (st.exBien || 0) + ' de ' + st.extras.length]] : []), ['Vendidos en otra región', st.fuera || 0], ['Rivales sin energía', st.cansados], ['Tiempo en la plaza', tiempo]] });
+    extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Comerciante', TIPOS[st.tipo].nombre], ['Tus ventas', st.ventas], ...(st.extras && st.extras.length ? [['Preguntas adicionales acertadas (no cambian la nota)', (st.exBien || 0) + ' de ' + st.extras.length]] : []), ['Vendidos en otra región', st.fuera || 0], ['Objetos recogidos (con 30, 1 punto adicional)', st.juntos || 0], ['Rivales sin energía', st.cansados], ['Tiempo en la plaza', tiempo]] });
   if (salaTermina) salaTermina.then(s => { const t = tarjetaSala(salaFin || s, sala); if (t) $('final').append(t); }).catch(() => {});
 }
 
@@ -304,3 +331,11 @@ if (!sesion.tarea && !cerrada) { sala = await entrarSala({ sesion, personaje: st
 listo = true; if (comun) st.fase = 'pregunta', st.qPos = null, capa.hidden = true; vigilar(); if (cerrada || terminado) { /* se acabó la clase mientras esperaba */ } else if (comun && !st.agotado) { /* la conduce ritmo() */ } else { if (st.fase !== 'pregunta') preparar(); if (!st.agotado && (st.fase === 'arena' || st.fase === 'listo')) empezarRonda(); else siguiente(); }
 if (E3) { const sigue = () => { if (terminado || (st.fase === 'arena' && !presentando) || !capa.childElementCount) return void setTimeout(sigue, 900); if (E3.calentar()) setTimeout(sigue, 500); else E3.conEfk(() => terminado || st.fase !== 'arena'); }; setTimeout(sigue, 1200); }   /* prepara las otras plazas fuera de la partida */
 window.__tk = { get sala() { return sala; }, get queda() { return quedaS(); }, get DURA() { return DURA; }, set DURA(v) { DURA = v; }, st, sesion, respondidas, E3, get P() { return P; }, get red() { return red; }, get compartida() { return compartida; }, get mio() { return lugarMio(); }, get vistos() { return vistaSala ? vistaSala.jugadores.length : 0; }, turno, get plan() { return PLAN(); }, get monedas() { return misMonedas(); }, usarItem, get cuenta() { return presentando ? 9 : cuenta; }, get terminado() { return terminado; } };   /* solo para pruebas */
+
+/* Celular: durante la batalla, dos dedos (palanca y botón) no deben ampliar la página */
+const meta = document.querySelector('meta[name=viewport]'), VISTA = meta.content;
+const alTamano = () => { if (window.visualViewport && visualViewport.scale > 1.02) { meta.content = VISTA + ', minimum-scale=1, user-scalable=no'; setTimeout(() => { meta.content = VISTA; }, 400); } };
+let zoomT = 0; const enBatalla = () => st.fase === 'arena' && P;
+document.addEventListener('touchstart', x => { const t = x.target; if (enBatalla() && x.cancelable && t.closest && !t.closest('button:not(.tk-boton), a, input, select, .tk-capa, #tkCapa')) x.preventDefault(); if (enBatalla() && Date.now() - zoomT > 1500) { zoomT = Date.now(); alTamano(); } }, { passive: false });
+['gesturestart', 'gesturechange'].forEach(e => document.addEventListener(e, x => { if (st.fase === 'arena' && P) x.preventDefault(); }, { passive: false }));
+document.addEventListener('touchmove', x => { if (x.touches.length > 1 && st.fase === 'arena' && P && x.cancelable) x.preventDefault(); }, { passive: false });

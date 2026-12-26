@@ -27,8 +27,10 @@ export function plan(dura, preguntas, lectura, con = true, batalla = 25) {
   const p = arma(SEGUNDOS); if (!con || p.n < 2 || dura < 200) return arma(0); p.ks = Math.max(1, Math.min(p.n - 1, Math.round(MINUTO / p.c))); return p;
 }
 /* ya = «turno|segundo»: todos respondieron ese turno (desde 1) y su batalla empieza en ese segundo. Solo adelanta, nunca atrasa */
+/* El docente sumó o quitó minutos: los turnos siguen midiendo lo mismo; cambia cuántos caben, y el último llega hasta el final */
+export const ajustar = (p, dura) => ({ ...p, n: Math.max(1, Math.floor((dura - p.T) / p.c + 1e-6)), fin: dura });
 export function momento(p, t, ya = '') {   /* t = segundos desde la salida */
   t = Math.max(0, t); const ini = p.ks * p.c; if (p.ks > 0 && t >= ini) { if (t < ini + p.T) return { k: p.ks, tienda: true, batalla: false, falta: ini + p.T - t }; t -= p.T; }
   const k = Math.min(p.n - 1, Math.floor(t / p.c + 1e-9)), en = t - k * p.c, a = String(ya).split('|').map(Number), listos = a[0] === k + 1 && a[1] > 0, lee = listos ? Math.max(0, Math.min(p.lee, a[1] - k * p.c - (p.ks > 0 && k >= p.ks ? p.T : 0))) : p.lee;
-  return { k, tienda: false, listos, batalla: en >= lee, falta: Math.max(0, en < lee ? lee - en : p.c - en) };
+  return { k, tienda: false, listos, batalla: en >= lee, falta: Math.max(0, en < lee ? lee - en : (p.fin && k === p.n - 1 ? p.fin - (p.ks > 0 && k >= p.ks ? p.T : 0) - k * p.c : p.c) - en) };
 }

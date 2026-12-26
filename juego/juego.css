@@ -112,3 +112,21 @@ body.en-final #tkEscena { display: none; } #final { position: relative; z-index:
 #tkReto b { display: block; font-size: 13px; font-weight: 900; color: #ffe27a; } #tkReto.pausa { opacity: .62; border-color: transparent; } #tkReto.bien { border-color: #12b5a6; } #tkReto.mal { border-color: #ff6b4a; }
 @media (max-width: 700px), (max-height: 460px) { #tkReto { font-size: 10px; padding: 2px 7px; } #tkReto b { font-size: 11px; } }
 #tkReto span { display: block; } #tkReto .pide { display: flex; justify-content: center; gap: 4px; margin: 2px 0; } #tkReto .pide img { width: 24px; height: 24px; object-fit: contain; border-radius: 6px; background: rgba(255,255,255,.14); opacity: .45; } #tkReto .pide img.ya { opacity: 1; background: #12b5a6; }
+
+/* Medicina lista en el suelo */
+#tkCoge { position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 999px; background: #12b5a6; color: #fff; border: 2px solid #fff; font-size: 13px; font-weight: 900; white-space: nowrap; pointer-events: none; box-shadow: 0 3px 10px rgba(0,0,0,.35); } #tkCoge[hidden] { display: none; }
+/* Safari del iPhone amplía la página al tocar un campo de menos de 16 px, o con doble toque, y luego no la devuelve a su tamaño */
+html, body, button { touch-action: manipulation; }
+@media (pointer: coarse) { select, input, textarea { font-size: 16px !important; } }
+
+/* Misiones cumplidas, bajo el marcador propio */
+.tk-mis { position: absolute; left: 10px; top: 104px; display: grid; gap: 4px; justify-items: start; } .tk-mis span { background: rgba(38,52,94,.8); color: #fff; font-size: 12px; font-weight: 800; padding: 3px 9px; border-radius: 8px; border-left: 5px solid var(--c); } .tk-mis span.ya { background: var(--c); border-color: #fff; } .en-tienda .tk-mis { visibility: hidden; }
+@media (max-width: 700px), (max-height: 460px) { .tk-mis { left: 6px; top: 78px; gap: 3px; } .tk-mis span { font-size: 10px; padding: 2px 6px; } }
+
+/* Anillo del lanzamiento cargado */
+#tkCarga { position: absolute; left: 0; top: 0; width: 84px; height: 84px; border-radius: 50%; pointer-events: none; background: conic-gradient(#ffd23c var(--c, 0deg), rgba(20,30,60,.35) 0); -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 82%); mask: radial-gradient(closest-side, transparent 80%, #000 82%); } #tkCarga[hidden] { display: none; } #tkCarga.lista { background: #ff6b2c; animation: tk-lista .5s infinite alternate; } @keyframes tk-lista { to { filter: brightness(1.5); } }
+
+/* Gran Mercado final */
+.gran-mercado .tk-mis span:not(#tkCol):not(.ya) { opacity: .4; } .gran-mercado #tkArenita { filter: drop-shadow(0 0 8px #ffd23c); } @media (max-width: 700px) { .gran-mercado #tkGran { font-size: 26px; } }
+/* Con la ficha de la sala a la vista, las misiones van debajo */
+body:has(.sala-chip) .tk-mis { top: 166px; } @media (max-width: 900px) { body:has(.sala-chip) .tk-mis { top: 92px; } }
