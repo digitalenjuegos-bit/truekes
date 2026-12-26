@@ -12,16 +12,17 @@ const r1 = n => +(+n || 0).toFixed(1), r2 = n => +(+n || 0).toFixed(2), N = Numb
 const dos = (yo, l) => (yo < 3 ? l.slice() : [l[1], l[0]]);
 /* yo = lugar de quien escribe o lee: del segundo equipo, el mapa va girado */
 const signo = yo => (yo < 3 ? 1 : -1), eqV = (yo, eq) => (yo < 3 ? eq : 1 - eq);
+const gala = u => (u.aporte || 0) * 100 + (u.nivel || 0) * 10 + (u.racha || 0);   /* vida que aporta, puesto y racha, en un número */
 export function escribirFoto(p, { yo, turno, epoca, seq }) {
   const g = signo(yo), U = p.u.slice().sort((a, b) => a.s - b.s), pos = (x, z) => r2(x * g) + ',' + r2(z * g);
-  const u = U.map(u => [u.w, pos(u.x, u.z), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), Math.round(u.energia), Math.round(u.escudo), r1(u.fuera), r1(u.lento), r1(u.rapido), r1(u.caro), r1(u.fuerte), u.carga.map(k => k.toString(36)).join(''), u.mia.join(','), u.muertes, (u.nivel || 0) * 10 + (u.racha || 0)].join(',')).join(';');
+  const u = U.map(u => [u.w, pos(u.x, u.z), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), Math.round(u.energia), Math.round(u.escudo), r1(u.fuera), r1(u.lento), r1(u.rapido), r1(u.caro), r1(u.fuerte), u.carga.map(k => k.toString(36)).join(''), u.mia.join(','), u.muertes, gala(u)].join(',')).join(';');
   const q = p.productos.map(q => q.id.toString(36) + '.' + q.w + q.k.toString(36) + c36((q.x * g + 14) * 10, 2) + c36((q.z * g + 14) * 10, 2)).join(',');
   const b = p.barreras.map(b => [b.id, pos(b.x, b.z), b.w, b.d, eqV(yo, b.eq), r1(b.t), b.en].join(',')).join(';'), z = p.zonas.map(z => [z.id, z.w, pos(z.x, z.z), z.r, eqV(yo, z.eq), r1(z.t), z.cura ? 1 : 0].join(',')).join(';');
   p.diario = p.diario.filter(e => p.t - e.t < VENTANA);
   const e = p.diario.map(e => { const s = e.u.s, c = e.n + ',' + e.k[0] + (e.k === 'cansado' ? 'a' : ''); 
     return e.k === 'lanzar' ? [c, s, pos(e.ux, e.uz), r2(e.dx * g), r2(e.dz * g), r1(e.hasta)].join(',') : e.k === 'toque' ? [c, s, e.por.s, e.dano, pos(e.x, e.z), r1(e.ix * g), r1(e.iz * g)].join(',')
       : e.k === 'cansado' ? [c, s, e.por.s, e.cuantos || 0].join(',') : e.k === 'entra' ? [c, s, e.a].join(',') : e.k === 'vender' ? [c, s, e.v, e.cuantos || 0, e.x, e.med || 0].join(',') : e.k === 'item' ? [c, s, e.i].join(',') : e.k === 'reto' ? [c, s, e.r].join(',') : e.k === 'sube' || e.k === 'gana' ? [c, s, e.v].join(',') : e.k === 'aporta' ? [c, s, e.i].join(',') : e.k === 'hecha' ? [c, s].join(',') : e.k === 'poder' ? [c, s].join(',') : e.k === 'tomar' ? [c.replace(',t', ',o'), s].join(',') : ''; }).filter(Boolean).join(';');
-  return [yo, epoca, seq, turno, p.marcador[eqV(yo, 0)], p.marcador[eqV(yo, 1)], u, q, b, z, p.solo ? eqV(yo, p.solo.eq) + ',' + r1(p.solo.t) : '', e, p.retos.map((r, w) => (w === 1 ? [r2(r.t), r.dir * g, r.lado * g, ...dos(yo, r.carga), ...dos(yo, r.cobro)] : w === 2 ? [...dos(yo, r.hay), ...dos(yo, r.hace).map(r1)] : [r.eq < 0 ? -1 : eqV(yo, r.eq), r2(r.v), r1(r.pausa)]).join(',')).join(';'), p.vidaMax ? dos(yo, p.vida).map(Math.round).join(',') : ''].join('|');
+  return [yo, epoca, seq, turno, p.marcador[eqV(yo, 0)], p.marcador[eqV(yo, 1)], u, q, b, z, p.solo ? eqV(yo, p.solo.eq) + ',' + r1(p.solo.t) : '', e, p.retos.map((r, w) => (w === 1 ? [r2(r.t), r.dir * g, r.lado * g, ...dos(yo, r.carga), ...dos(yo, r.cobro)] : w === 2 ? [...dos(yo, r.hay), ...dos(yo, r.hace).map(r1)] : [r.eq < 0 ? -1 : eqV(yo, r.eq), r2(r.v), r1(r.pausa)]).join(',')).join(';'), p.vidaMax ? [...dos(yo, p.vida).map(Math.round), ...dos(yo, p.bono).map(b => +b.toFixed(3))].join(',') : ''].join('|');
 }
 const partir = (t, s) => (t ? t.split(s) : []);
 export function leerFoto(txt) {
@@ -38,7 +39,7 @@ export function leerFoto(txt) {
 }
 export function escribirMio(p, { yo, turno, seq }) {
   const u = p.u[0], g = signo(yo); p.acciones = p.acciones.filter(a => p.t - a.t < VENTANA);
-  return [turno, seq, u.w, r2(u.x * g), r2(u.z * g), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), u.va ? u.va.a : '', u.muertes, u.fuera ? 1 : 0, p.rival ? 1 : 0, p.acciones.map(a => a.n + ':' + a.k + (a.k === 'l' ? ':' + r2(a.x * g) + ':' + r2(a.z * g) + ':' + r1(a.hasta) : a.k === 'p' ? '' : ':' + a.x)).join(';'), (u.nivel || 0) * 10 + (u.racha || 0)].join('|');
+  return [turno, seq, u.w, r2(u.x * g), r2(u.z * g), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), u.va ? u.va.a : '', u.muertes, u.fuera ? 1 : 0, p.rival ? 1 : 0, p.acciones.map(a => a.n + ':' + a.k + (a.k === 'l' ? ':' + r2(a.x * g) + ':' + r2(a.z * g) + ':' + r1(a.hasta) : a.k === 'p' ? '' : ':' + a.x)).join(';'), gala(u)].join('|');
 }
 export function leerMio(txt) {
   const a = String(txt || '').split('|'); if (a.length < 14) return null; const n = a.map(N);
@@ -46,10 +47,10 @@ export function leerMio(txt) {
 }
 
 /* ══════════ Poner en la arena lo que llega ══════════ */
-const galaDe = (u, g) => { u.nivel = Math.max(0, Math.min(3, Math.floor(g / 10) || 0)); u.racha = Math.max(0, Math.min(4, g % 10 || 0)); };   /* puesto y racha de otro estudiante */
+const galaDe = (u, g) => { u.aporte = Math.max(0, Math.min(45, Math.floor(g / 100) || 0)); u.nivel = Math.max(0, Math.min(3, Math.floor(g / 10) % 10 || 0)); u.racha = Math.max(0, Math.min(4, g % 10 || 0)); };   /* puesto y racha de otro estudiante */
 export function aplicarFoto(p, f, yo, m) {   /* m = memoria del turno: { ev, mia } */
   const g = signo(yo), de = s => p.u.find(u => u.s === s), me = p.u[0], primera = !m.lista;
-  p.marcador = [f.m[eqV(yo, 0)], f.m[eqV(yo, 1)]]; if (f.v && p.vidaMax) { p.vida = dos(yo, f.v); if (p.gana === null && (p.vida[0] <= 0 || p.vida[1] <= 0)) { p.gana = p.vida[0] <= 0 ? 1 : 0; p.fin = true; } } p.solo = f.solo ? { eq: eqV(yo, f.solo.eq), t: f.solo.t } : null;
+  p.marcador = [f.m[eqV(yo, 0)], f.m[eqV(yo, 1)]]; if (f.v && p.vidaMax) { p.vida = dos(yo, f.v.slice(0, 2)); if (f.v.length > 3) p.bono = dos(yo, f.v.slice(2, 4)); if (p.gana === null && (p.vida[0] <= 0 || p.vida[1] <= 0)) { p.gana = p.vida[0] <= 0 ? 1 : 0; p.fin = true; } } p.solo = f.solo ? { eq: eqV(yo, f.solo.eq), t: f.solo.t } : null;
   f.u.forEach((q, s) => {
     const u = de(s); Object.assign(u, { energia: q.energia, escudo: q.escudo, lento: q.lento, rapido: q.rapido, caro: q.caro, carga: q.carga });
     if (q.muertes > u.muertes && q.fuera > 0.2) { u.fuera = q.fuera; u.va = null; if (u === me && u.w < 0) u.w = p.vista; } u.muertes = Math.max(u.muertes, q.muertes); if (!q.fuera && u.fuera && u !== me) u.fuera = Math.min(u.fuera, 0.02);
@@ -80,7 +81,7 @@ export function aplicarFoto(p, f, yo, m) {   /* m = memoria del turno: { ev, mia
 }
 export function aplicarMio(p, d, s, yo, m, ahora) {   /* lo de otro estudiante, en el equipo que manda. m = { [lugar]: { t, seq, ac, rival } } */
   const u = p.u.find(o => o.s === s); if (!u || u.humano) return; const g = signo(yo), k = m[s] = m[s] || { seq: -1, ac: -1, rival: false }; k.t = ahora; if (!u.lejos) { u.lejos = true; u.tx = u.x; u.tz = u.z; u.meta = null; }
-  galaDe(u, d.gala);
+  galaDe(u, d.gala); if (p.abonar) p.abonar();
   if (d.rival && !k.rival) { k.rival = true; p.red.cargarRival(u.eq); }
   if (!u.fuera && !d.fuera && d.muertes === u.muertes) {
     if (d.va >= 0 && !u.va && u.w >= 0 && u.w !== d.va) p.red.entrar(u, d.va);

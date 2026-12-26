@@ -38,6 +38,12 @@ export const MISIONES = [
   [['sube', 6, 'Sube productos al tren'], ['cobra', 2, 'Cobra en la estación']],
   [['aporta', 6, 'Lleva ingredientes a la olla'], ['medicina', 3, 'Vende medicinas']],
   [['vuelo', 2, 'Trae vuelos de turistas'], ['vende', 6, 'Vende productos aquí']]];
+/* Ronda experta: se abre al cumplir las cuatro. Cada una da puntos para el ranking y vida al equipo en la batalla final */
+export const EXPERTAS = [
+  [['importa', 8, 'Vende aquí productos de otras regiones'], ['golpe', 8, 'Acierta lanzamientos aquí']],
+  [['express', 3, 'Sube 3 productos juntos al tren'], ['golpe', 8, 'Acierta lanzamientos aquí']],
+  [['medfuera', 3, 'Vende medicinas en otra región'], ['golpe', 8, 'Acierta lanzamientos aquí']],
+  [['vuelo', 3, 'Trae vuelos de turistas'], ['importa', 6, 'Vende aquí productos de otras regiones']]];
 export const PRODUCTOS = MUNDOS.flatMap((m, w) => m.productos.map(q => ({ ...q, w }))), origen = k => Math.floor(k / 3); PRODUCTOS[MEDICINA] = { id: 'medicina', nombre: 'Medicina', w: 2 };
 /* Las preguntas se reparten en partes parejas entre los mundos; con menos de cuatro preguntas hay menos mundos */
 export const cuantos = n => Math.max(1, Math.min(MUNDOS.length, n));

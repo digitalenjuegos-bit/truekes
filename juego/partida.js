@@ -44,6 +44,8 @@ const NIVEL_F = { suave: { vel: 0.84, reac: 0.46, tira: 0.5, falla: 0.22 }, norm
 /* En la batalla final los compañeros pelean más: el estudiante no puede quedarse solo contra tres */
 const ALIADO_F = { vel: 0.9, reac: 0.37, tira: 0.58, falla: 0.18 };
 /* Batalla final: vida de cada equipo por segundo previsto; normalmente termina antes del tope */
+/* Vida extra del equipo (%): hasta ACIERTOS por responder bien y MISION por cada misión experta; se promedia entre sus estudiantes. Un equipo sin estudiantes lleva BONO_JUEGO */
+export const ACIERTOS = 25, MISION = 5, BONO_JUEGO = 0.12;
 export const VIDA = 25, REMONTA = 0.72;   /* al equipo que va perdiendo cada golpe le quita menos: la batalla se decide al final */
 export const PUESTO = [{ x: 0, z: 9.6 }, { x: 0, z: -9.6 }], RADIO_PUESTO = 1.5;
 const VAGON = [{ x: 0, z: 0, w: TREN.w, d: TREN.d, m: 'tren' }];
@@ -56,7 +58,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   const enMata = u => u.w >= 0 && MUNDOS[u.w].matas.some(o => dentro(u.x, u.z, o, -0.1));
   const al = equipo ? equipo.slice(1, 3).map(q => q.tipo) : aliados || sortear(2, [tipo], azar), ri = equipo ? equipo.slice(3).map(q => q.tipo) : contra || sortear(3, [], azar), base = NIVEL[nivel] || NIVEL.normal, dif = final ? NIVEL_F[nivel] || NIVEL_F.normal : base;
   const nuevo = (id, eq, tipo, x, humano) => ({ id, eq, tipo, w: mundo, va: null, pisa: 0, sale: false, humano: !!humano, nivel: 0, racha: 0, x, z: PUESTO[eq].z, sx: x, x0: 0, z0: 0, vx: 0, vz: 0, dx: 0, dz: eq ? 1 : -1, carga: [], energia: TIPOS[tipo].energia * AGUANTE, max: TIPOS[tipo].energia * AGUANTE, escudo: 0, caro: 0, fuerte: 0, turbo: 0, quieto: 9, tiros: CARGAS, repone: 0, espera: 0, fuera: 0, lento: 0, rapido: 0, visto: 0, gx: 0, gz: 0, toque: 0, piensa: azar() * 0.3, meta: null, ia: eq ? dif : final ? ALIADO_F : ALIADO, cargas: 0, s: id, gente: !!humano, nombre: '', v: 0, lejos: false, desde: 0, muertes: 0, mia: [0, 0, 0], tx: x, tz: PUESTO[eq].z, visto_t: 0 });
-  const p = { modo, vida: [vida, vida], vidaMax: vida, gana: null, hechas: null, bolsa: { ...bolsa }, bombas: [], diario: [], nEv: 1, acciones: [], nAc: 1, rival: cargaRival, mundo, enMata, t: 0, quedan: segundos, marcador: marcador.slice(), propias: 0, cansados: 0, viajes: 0, fuera: 0, vista: mundo, desde: 0, demanda: mundo * 3 + demanda, productos: [], paquetes: [], barreras: [], eventos: [], sale: [0, 0.2, 0.4, 0.6], prox: 1, fin: false,
+  const p = { modo, vida: [vida, vida], vidaMax: vida, bono: [0, 0], gana: null, hechas: null, bolsa: { ...bolsa }, bombas: [], diario: [], nEv: 1, acciones: [], nAc: 1, rival: cargaRival, mundo, enMata, t: 0, quedan: segundos, marcador: marcador.slice(), propias: 0, cansados: 0, viajes: 0, fuera: 0, vista: mundo, desde: 0, demanda: mundo * 3 + demanda, productos: [], paquetes: [], barreras: [], eventos: [], sale: [0, 0.2, 0.4, 0.6], prox: 1, fin: false,
     u: [nuevo(0, 0, tipo, 0, true), nuevo(1, 0, al[0], -1.8), nuevo(2, 0, al[1], 1.8), nuevo(3, 1, ri[0], -1.8), nuevo(4, 1, ri[1], 1.8), nuevo(5, 1, ri[2], 0)], zonas: [], solo: null, retos: [0, 1, 2, 3].map(w => ({ eq: -1, v: 0, pausa: 4, ...(w === 1 ? { t: 3, dir: 1, lado: 1, carga: [0, 0], cobro: [0, 0] } : w === 2 ? { hay: [0, 0], hace: [0, 0] } : {}) })) };
   if (equipo) p.u.forEach((u, i) => { const q = equipo[i]; Object.assign(u, { s: q.s, gente: q.gente, nombre: q.nombre, v: q.v, lejos: q.gente && i > 0 }); });
   const cargarRival = eq => { const l = p.u.filter(o => o.eq !== eq && !o.gente); if (l.length) l[Math.floor(azar() * l.length)].cargas = 1; };
@@ -290,6 +292,8 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     for (const u of p.u) { const a = antes.u.find(o => o.s === u.s); if (!a) continue; const w = a.va ? a.va.a : a.w; u.w = w < 0 ? 0 : w; if (a.fuera) continue; u.x = u.x0 = u.tx = a.va ? a.va.x : a.x; u.z = u.z0 = u.tz = a.va ? a.va.z : a.z; u.sale = true; u.dx = a.dx; u.dz = a.dz; u.carga = a.carga.slice(); u.energia = Math.max(0.35, a.energia / a.max) * u.max; u.tiros = Math.max(3, a.tiros); u.regreso = a.regreso; }
     p.vista = p.u[0].w;
   }
+  /* Suma la vida extra que falte (los aciertos de un compañero pueden llegar un instante después) */
+  p.abonar = () => { if (!final || !p.vidaMax || p.gana !== null) return; [0, 1].forEach(e => { const L = p.u.filter(u => u.eq === e && (u.gente || u.humano)), b = L.length ? L.reduce((s, u) => s + (u.aporte || 0), 0) / L.length / 100 : BONO_JUEGO; if (b > p.bono[e] + 1e-6) { p.vida[e] += (b - p.bono[e]) * p.vidaMax; p.bono[e] = b; } }); };
   return Object.assign(p, { red, paso, seVe: v => v.w === p.vista && seVe(v, 0), aqui: q => (q.en ?? q.w) === p.vista && !q.tomado, libre, rumbo, poder: () => poder(p.u[0]),
     item(id) { if (!(p.bolsa[id] > 0) || !usarItem(p.u[0], ITEMS.findIndex(x => x.id === id))) return false; p.bolsa[id]--; return true; }, lanzar: (x, z, hasta) => lanzar(p.u[0], x, z, hasta),
     /* sin apuntar: al rival más cercano; si no hay, hacia donde mira */
