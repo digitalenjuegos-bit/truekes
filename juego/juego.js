@@ -12,7 +12,7 @@ import { avisoPlazo } from '../base/tareas.js';
 import { crearCelebracion } from './celebrar.js';
 import { sonar, musica, alternarMudo, estaMudo } from './sonido.js';
 import { crearPartida, sortear, segundosPorRonda, TIPOS, CARGAS } from './partida.js';
-import { MUNDOS, PRODUCTOS, RETOS, RETO, mundoDe } from './mundos.js';
+import { MUNDOS, PRODUCTOS, RETOS, RETO, TREN, trenPara, MEDICINA, origen, mundoDe } from './mundos.js';
 import { crearEscena, EQUIPO } from './escena.js';
 import { crearArenita } from './arenita.js';
 import { JUEGO } from '../base/config.js';
@@ -187,6 +187,10 @@ function sucesos() {
     if (e.k === 'tomar' && yo) sonar.tomar(); else if (e.k === 'lanzar') { const a = oye(u); if (a > 0.08) sonar.lanzar(u.tipo, a); } else if (e.k === 'cae') { const a = cerca(e.x, e.z) * 0.6; if (a > 0.1) sonar.cae(e.tipo, a); } else if (e.k === 'vuelve') { if (yo) sonar.vuelve(); } else if (e.k === 'toque' && (yo || e.por.humano)) { sonar.choque(e.por.tipo); flota(e.x, 1.6, e.z, '-' + e.dano, yo); }
     else if (e.k === 'vender') { if (aqui) (u.eq ? sonar.rival : () => sonar.vender(e.n))(); const m = document.querySelector(u.eq ? '.tk-marca.suya' : '.tk-marca.mia'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube'); if (aqui) flota(u.x, 2, u.z, '+' + e.v + (yo && e.x ? ' ¡de otra región!' : ''), u.eq === 1); }
     else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), (u.carga.length ? 'Lo que traes vale doble aquí' : 'Lo de aquí vale doble en otra región') + ' · Reto: ' + RETOS[e.w].nombre, null, 2200); $('tkGran').classList.add('chico'); } }
+    else if (e.k === 'sube') { sonar.carga(yo ? 1 : 0.4); flota(u.x, 2, 0, '+' + e.v + ' al tren', u.eq === 1); }
+    else if (e.k === 'gana') { (u.eq ? sonar.rival : () => sonar.vender(4))(); if (yo) { gran(RETOS[1].logro, '+' + e.v + ' puntos. ' + RETOS[1].eco, null, 2400); $('tkGran').classList.add('chico'); } else flota(u.x, 2, u.z, '+' + e.v + ' del tren', u.eq === 1); }
+    else if (e.k === 'aporta') { sonar.mezcla(yo ? 1 : 0.35); flota(u.x, 2, u.z, '+ ' + PRODUCTOS[e.i].nombre, u.eq === 1); }
+    else if (e.k === 'hecha') { if (!u.eq) { sonar.item('seguro', aqui ? 0.9 : 0.4); gran(RETOS[2].logro, aqui ? RETOS[2].eco : 'Tu equipo la preparó en la Amazonía', null, 2200); $('tkGran').classList.add('chico'); } else flota(0, 2.4, -2, 'Medicina rival', true); }
     else if (e.k === 'reto') { const r = RETOS[e.r]; sonar.item(r.son, 0.9); if (u.eq === 0) { gran(r.logro, r.eco, null, 2600); $('tkGran').classList.add('chico'); } else flota(0, 2.6, 0, 'Rivales: ' + r.nombre, true); }
     else if (e.k === 'item') { const it = ITEMS[e.i]; sonar.item(it.id, yo ? 1 : 0.35 + cerca(u.x, u.z) * 0.5); if (yo) { gran(it.nombre.toUpperCase(), it.eco, null, 2200); $('tkGran').classList.add('chico'); } else flota(u.x, 2.6, u.z, it.nombre, u.eq === 1); }
     else if (e.k === 'poder') { sonar.poder(u.tipo, yo ? 1 : 0.3 + cerca(u.x, u.z) * 0.35); if (yo) { gran(TIPOS[u.tipo].poder.toUpperCase(), TIPOS[u.tipo].eco, null, 2200); $('tkGran').classList.add('chico'); } else flota(u.x, 2.4, u.z, '⚡ ' + TIPOS[u.tipo].poder, u.eq === 1); }
@@ -246,7 +250,20 @@ function flota(x, y, z, t, mal) { if (!E3 || $('tkFlota').childElementCount > 9)
 let N3 = []; function nombres() { $('tkNombres').replaceChildren(); N3 = P.u.map(u => { const n = el('div', 'tk-nom' + (u.humano ? ' yo' : u.gente ? ' real' : '')), v = el('span', 'v'), i = el('i'), m = el('span', 'm'); n.style.setProperty('--c', u.humano ? '#5fe07a' : EQUIPO[u.eq]); v.append(i); n.append(el('b', null, u.humano ? 'TÚ' : u.nombre || TIPOS[u.tipo].nombre), v); const k = u.humano ? Array.from({ length: CARGAS }, (_, i) => i).map(() => m.appendChild(el('i'))) : []; if (u.humano) n.append(m); $('tkNombres').append(n); return { n, i, k }; }); }
 /* Letrero del reto de la plaza, bajo su figura */
 const nReto = $('tkReto'); let txtReto = '';
+/* Misiones de varios pasos: el letrero dice solo lo que toca ahora */
+let pita = 0;
+function pasoMision() {
+  const yo = P.u[0], w = P.vista, r = P.retos[w];
+  if (w === 1) { const f = TREN.llega + TREN.entra - r.t, s = f + TREN.para; if (f < TREN.entra + 1.2 && f > 0 && P.t - pita > 5) { pita = P.t; sonar.tren(0.8); }
+    if (r.cobro[0]) return ['bien', '¡Cobra ' + r.cobro[0] + ' puntos en la estación ' + (r.lado > 0 ? '→' : '←')]; if (f > 0) return [f < 4 ? 'mal' : '', f < 4 ? '¡Cuidado con la vía!' : 'Llega en ' + Math.ceil(f) + ' s: junta productos'];
+    if (trenPara(r)) return r.carga[0] >= TREN.cupo ? ['bien', 'Tu vagón va lleno. Sale en ' + Math.ceil(s) + ' s'] : [yo.carga.length ? 'bien' : '', (yo.carga.length ? '¡Súbelos al tren! ' : 'Trae productos. ') + r.carga[0] + '/' + TREN.cupo + ' · sale en ' + Math.ceil(s) + ' s'];
+    return r.carga[0] ? ['bien', 'Tu carga va en camino: ' + r.carga[0] * TREN.paga + ' puntos'] : ['pausa', 'El tren ya salió']; }
+  if (yo.carga.includes(MEDICINA)) return ['bien', '¡Véndela en tu puesto: 9 puntos!']; if (r.hace[0] > 0) return ['bien', 'Preparando… ' + Math.ceil(r.hace[0]) + ' s'];
+  return [yo.carga.some(k => origen(k) === 2 && !(r.hay[0] & 1 << k % 3)) ? 'bien' : '', yo.carga.some(k => origen(k) === 2 && !(r.hay[0] & 1 << k % 3)) ? '¡Llévalo a la olla!' : 'Trae uno de cada uno', r.hay[0]];
+}
 function letrero() {
+  if (P.vista % 3) { const [c, t, h] = pasoMision(), k = P.vista + c + t + h; if (k !== txtReto) { txtReto = k; nReto.className = c; nReto.replaceChildren(el('b', null, RETOS[P.vista].nombre)); if (h !== undefined) { const f = el('span', 'pide'); [6, 7, 8].forEach(q => { const i = foto(FOTOS[PRODUCTOS[q].id] || ''); i.className = h & 1 << q % 3 ? 'ya' : ''; f.append(i); }); nReto.append(f); } nReto.append(el('span', null, t)); }
+    const q = E3.aPantalla(0, 0, P.vista === 1 ? 2.1 : 1.9); nReto.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,${P.vista === 1 ? '30' : '0'}%)`; return; }
   const r = P.retos[P.vista], R = RETOS[P.vista], yo = P.u[0], en = P.u.filter(u => u.w === P.vista && !u.fuera && Math.hypot(u.x, u.z) < RETO.r), nos = en.filter(u => !u.eq).length, pelea = nos > 0 && nos <= en.length - nos, mio = en.includes(yo);
   const t = r.pausa ? 'Vuelve en ' + Math.ceil(r.pausa) + ' s' : pelea ? '¡Saca a los rivales del círculo!' : mio ? '¡Quédate en el círculo!' : r.eq === 1 && r.v > 0.05 ? '¡Los rivales lo están ganando!' : 'Entra al círculo';
   if (t !== txtReto) { txtReto = t; nReto.replaceChildren(el('b', null, R.nombre), el('span', null, t)); nReto.className = r.pausa ? 'pausa' : pelea || (r.eq === 1 && r.v > 0.05 && !mio) ? 'mal' : mio ? 'bien' : ''; }

@@ -72,6 +72,9 @@ export const sonar = {
     else if (id === 'cosecha') { serie([523, 659, 784, 1047, 1319], 0.07, 0.2, { tipo: 'triangle', vol: 0.11 }); ruido(0.5, { vol: 0.12, f: 5200, q: 0.7 }); }
     else if (id === 'seguro') { serie([392, 494, 587, 784], 0.05, 0.6, { tipo: 'sine', vol: 0.11 }); metal(1175, 0.8, 0.05, 0.2); }
     else { tono(120, 0.6, { tipo: 'sawtooth', vol: 0.09, fin: 900 }); ruido(0.55, { vol: 0.2, f: 500, fin: 4200, q: 1 }); metal(1568, 0.3, 0.05, 0.5); } }); },
+  tren(a = 1) { con(a, () => { for (const [k, d] of [[0, 0.35], [0.45, 0.7]]) { tono(587, d, { tipo: 'triangle', vol: 0.1, a: k, vib: 5 }); tono(740, d, { tipo: 'triangle', vol: 0.08, a: k, vib: 5 }); ruido(d, { vol: 0.07, f: 2400, q: 1.2, a: k }); } for (let i = 0; i < 8; i++) ruido(0.1, { vol: 0.16, f: 380, q: 0.8, a: 1.1 + i * 0.17 }); }); },
+  carga(a = 1) { con(a, () => { ruido(0.12, { vol: 0.25, f: 300, q: 0.8 }); tono(196, 0.12, { tipo: 'triangle', vol: 0.14 }); tono(392, 0.14, { tipo: 'triangle', vol: 0.1, a: 0.09 }); }); },
+  mezcla(a = 1) { con(a, () => { tono(300, 0.22, { tipo: 'sine', vol: 0.13, fin: 620, vib: 16 }); ruido(0.2, { vol: 0.12, f: 1500, q: 1.2, a: 0.05 }); }); },
   vuelve() { serie([392, 587, 784], 0.06, 0.14, { tipo: 'triangle', vol: 0.09 }); },
   /* viaje por el túnel: el aire que baja y las campanas de la otra plaza */
   entra(a = 1) { con(a, () => { ruido(0.42, { vol: 0.24, f: 1900, fin: 240, q: 1.4, sube: 0.05 }); tono(520, 0.34, { tipo: 'triangle', vol: 0.08, fin: 150, vib: 11 }); }); },

@@ -10,15 +10,15 @@ import { ANCHO, FONDO, PUESTO, TIPOS, RADIO_PUESTO, VIAJE, PISA } from './partid
 import { ITEMS } from './tienda.js';
 import { crearPuesto } from './puesto3d.js';
 import { crearEfk } from './efk.js';
-import { MUNDOS, PRODUCTOS, RETOS, RETO } from './mundos.js';
+import { MUNDOS, PRODUCTOS, RETOS, RETO, TREN, trenEn, RIO } from './mundos.js';
 export const EQUIPO = ['#12b5a6', '#ff6b4a'];
 const EQ = EQUIPO.map(c => new THREE.Color(c)), alAzar = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(99);
 
 /* Ambiente de cada mundo: colores del suelo, luz y modelos. Los obstáculos se llaman igual en todos (caja, poste, centro). */
 const TEMA = [
   { fuera: ['#7fc27a', '#8ccb84', '#73b56f'], borde: '#c9a98c', fondo: '#d9bf9f', losas: ['#f1dfc4', '#ecd8ba', '#f5e6cf', '#e8d1b0', '#efdcc6'], tipo: 'adoquin', a: '#2c8f9e', b: '#f2b04a', luz: '#fff6e6', sombra: '#8f86b8', sol: '#ffe9c4', caja: 'cajas', poste: 'barril', centro: 'balanza', mata: 'mata', arbol: 'palmera', flor: 'mata' },
-  { fuera: ['#a9b45e', '#b8c26c', '#98a552'], borde: '#7d7078', fondo: '#8e8791', losas: ['#c4bcc2', '#b5adb6', '#cfc8ca', '#aaa2ad', '#bdb2b4'], tipo: 'piedra', a: '#c2364f', b: '#f4c542', luz: '#f7f6ff', sombra: '#8b8ac0', sol: '#fff0d6', caja: 'muro', poste: 'roca', centro: 'pileta', mata: 'paja', arbol: 'arbol_sierra', flor: 'paja', extra: 'llama' },
-  { fuera: ['#3f8f55', '#4a9f60', '#357c49'], borde: '#5d3b22', fondo: '#6b4528', losas: ['#c08a58', '#b67f4e', '#ca9762', '#ad7646'], tipo: 'tabla', a: '#1f7a4d', b: '#ffcf4a', luz: '#f2ffe4', sombra: '#6f8fa0', sol: '#ffeab0', caja: 'tronco', poste: 'tocon', centro: 'ceibo', mata: 'mata', tinte: '#8fdc9a', arbol: 'arbol_selva', flor: 'mata', extra: 'canoa' },
+  { fuera: ['#a9b45e', '#b8c26c', '#98a552'], borde: '#7d7078', fondo: '#8e8791', losas: ['#c4bcc2', '#b5adb6', '#cfc8ca', '#aaa2ad', '#bdb2b4'], tipo: 'piedra', a: '#c2364f', b: '#f4c542', luz: '#f7f6ff', sombra: '#8b8ac0', sol: '#fff0d6', caja: 'muro', poste: 'roca', centro: null, mata: 'paja', arbol: 'arbol_sierra', flor: 'paja', extra: 'llama' },
+  { fuera: ['#3f8f55', '#4a9f60', '#357c49'], borde: '#5d3b22', fondo: '#6b4528', losas: ['#c08a58', '#b67f4e', '#ca9762', '#ad7646'], tipo: 'tabla', a: '#1f7a4d', b: '#ffcf4a', luz: '#f2ffe4', sombra: '#6f8fa0', sol: '#ffeab0', caja: 'tronco', poste: 'tocon', centro: 'ms_taller', mata: 'mata', tinte: '#8fdc9a', arbol: 'arbol_selva', flor: 'mata', extra: 'canoa' },
   { fuera: ['#35b9cf', '#4cc7da', '#2aa9c2'], borde: '#fff6e0', fondo: '#f0dba6', losas: ['#f7e7bd', '#f3e0b0', '#f9ecc8'], tipo: 'arena', a: '#1f8fc4', b: '#ff8f6b', luz: '#fffaf0', sombra: '#8fa6d0', sol: '#fff0cf', caja: 'lava', poste: 'cactus', centro: 'tortuga', mata: 'mata', tinte: '#d6e89a', arbol: 'islote', extra: 'piquero' }
 ];
 function piso(T, FIJOS, MATAS) {
@@ -46,7 +46,7 @@ const plano = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.
 export async function crearEscena(canvas) {
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
   let nitidez = Math.min(devicePixelRatio || 1, 1.5); renderer.setPixelRatio(nitidez); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  await Promise.all([cargar('personajes'), cargar('plaza'), cargar('poderes'), cargar('mundos'), cargar('tunel'), cargar('items'), cargar('puesto'), cargar('retos')]);
+  await Promise.all([cargar('personajes'), cargar('plaza'), cargar('poderes'), cargar('mundos'), cargar('tunel'), cargar('items'), cargar('puesto'), cargar('retos'), cargar('misiones')]);
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#7fc27a'); const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 120);
   const hemi = new THREE.HemisphereLight('#fff6e6', '#8f86b8', 1.75); scene.add(hemi); const sol = new THREE.DirectionalLight('#ffe9c4', 2.3); sol.position.set(-9, 18, 8); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -20, right: 20, top: 19, bottom: -19, far: 64 }); sol.shadow.bias = -0.0008; sol.shadow.normalBias = 0.03; scene.add(sol);
   const lejos = plano(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: '#7fc27a', roughness: 1 }), -0.05); scene.add(lejos);
@@ -64,20 +64,28 @@ export async function crearEscena(canvas) {
 
   /* ── Plaza del mundo actual: se arma completa y se cambia de una vez ── */
   let G = new THREE.Group(), miPuesto = null, vallas = [], matas = [], tema = TEMA[0], mundo = -1; const uAgua = { t: { value: 0 } };
+  let libreVia = false;   /* en la Sierra, nada del paisaje queda sobre la vía */
   function varios(n, L, mat) {   /* muchas copias en un solo dibujo */
+    if (libreVia) L = L.filter(q => Math.abs(q[1]) > 2.2);
     if (!L.length) return []; if (!hay(n)) return L.map(q => { const g = simple(0.7, 0.8, 0.7, '#8fae5a'); g.position.set(q[0], 0, q[1]); G.add(g); return g; }); const M = new THREE.Matrix4(), e = new THREE.Euler(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S = new THREE.Vector3();
     return modelo(n).children.map(o => { const I = new THREE.InstancedMesh(o.geometry, mat || o.material, L.length); L.forEach(([x, z, r = 0, s = 1], i) => I.setMatrixAt(i, M.compose(P.set(x, 0, z), Q.setFromEuler(e.set(0, r, 0)), S.setScalar(s)))); I.castShadow = I.receiveShadow = true; I.computeBoundingSphere(); G.add(I); return I; });
   }
+  /* Vía y estaciones de cobro de la Sierra; ríos y puentes de la Amazonía */
+  function sierra() { const L = []; for (let x = -ANCHO / 2 - 9; x <= ANCHO / 2 + 9; x += 2) L.push([x, 0]); varios('ms_via', L); for (const e of [0, 1]) for (const s of [-1, 1]) { const g = pieza('ms_estacion', { tinte: matEq[e] }, new THREE.Group()); g.position.set(s * TREN.x, 0, e ? -TREN.z - 0.2 : TREN.z + 0.2); g.rotation.y = e ? Math.PI : 0; g.traverse(o => { o.receiveShadow = true; }); G.add(g); } }
+  const mRio = s => new THREE.ShaderMaterial({ uniforms: { t: uAgua.t, s: { value: s } }, vertexShader: 'varying vec2 q;void main(){q=(uv-.5)*vec2(%W%,%H%);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}'.replace('%W%', (ANCHO + 0.6).toFixed(2)).replace('%H%', (RIO.m * 2 + 0.1).toFixed(2)),
+    fragmentShader: 'varying vec2 q;uniform float t,s;void main(){float x=q.x*s-t*1.9,e=1.-abs(q.y)/1.;float w=sin(x*2.1+sin(q.y*4.+t)*1.2)*sin(q.y*5.+x*.7);vec3 c=mix(vec3(.10,.46,.62),vec3(.20,.68,.74),smoothstep(-.6,.7,w));float r=smoothstep(.80,.93,sin(x*1.3+sin(q.y*7.)*1.5)*.5+.5)*smoothstep(.25,.6,e);c=mix(c,vec3(.86,.98,.96),r*.75);float b=smoothstep(.22,.05,e+sin(x*3.)*.04);c=mix(c,vec3(.90,.99,.95),b*.8);gl_FragColor=vec4(c,1.);}' });
+  function amazonia() { for (const s of [1, -1]) { const o = plano(new THREE.PlaneGeometry(ANCHO + 0.6, RIO.m * 2 + 0.5), new THREE.MeshStandardMaterial({ color: '#7a5230', roughness: 1 }), 0.022), m = plano(new THREE.PlaneGeometry(ANCHO + 0.6, RIO.m * 2 + 0.1), mRio(s), 0.034); o.position.z = m.position.z = s * RIO.z; o.receiveShadow = true; for (const x of [o, m]) { x.userData.propio = true; G.add(x); } }
+    varios('ms_puente', RIO.puentes.flatMap(x => [[x, RIO.z], [-x, -RIO.z]])); }
   const hechas = [];
   function armar(n) {   /* arma la plaza n una sola vez; luego solo se muestra */
     if (hechas[n]) return hechas[n]; const antes = [G, miPuesto, vallas, matas], { fijos: FIJOS, matas: MATAS } = MUNDOS[n], T = TEMA[n]; G = new THREE.Group(); G.visible = false; scene.add(G);
     const propio = m => { m.userData.propio = true; G.add(m); return m; }, de = m => FIJOS.filter(o => o.m === m); propio(piso(T, FIJOS, MATAS));
-    varios(T.caja, [...de('caja').map(o => [o.x, o.z, o.giro ? Math.PI : 0]), ...de('cajaV').map(o => [o.x, o.z, Math.PI / 2])]); varios(T.poste, de('poste').map(o => [o.x, o.z, 1])); varios(T.centro, [[0, 0, 0]]); miPuesto = null;
+    varios(T.caja, [...de('caja').map(o => [o.x, o.z, o.giro ? Math.PI : 0]), ...de('cajaV').map(o => [o.x, o.z, Math.PI / 2])]); varios(T.poste, de('poste').map(o => [o.x, o.z, 1])); if (T.centro) varios(T.centro, [[0, 0, 0]]); if (n === 1) sierra(); if (n === 2) amazonia(); miPuesto = null;
     de('puesto').forEach(o => { const e = o.giro ? 1 : 0, g = pieza('puesto', { tinte: matEq[e] }, simple(3, 1, 1, EQUIPO[e])); g.position.set(o.x, 0, o.z + (e ? -0.1 : 0.1)); g.rotation.y = e ? 0 : Math.PI; G.add(g); if (!e) miPuesto = g; });
     const cerca = []; for (let x = -ANCHO / 2 + 0.95; x <= ANCHO / 2; x += 1.92) cerca.push([x, FONDO / 2 + 0.35], [x, -FONDO / 2 - 0.35]); for (let z = -11; z <= 12; z += 1.92) cerca.push([-ANCHO / 2 - 0.35, z, Math.PI / 2], [ANCHO / 2 + 0.35, z, Math.PI / 2]); vallas = varios('cerca', cerca);
-    const LADO = ANCHO / 2, borde = l => l.map(([x, ...q]) => [x + Math.sign(x) * (LADO - 8), ...q]), pal = []; for (let k = 0; k < 7; k++) { const z = -12.5 + k * 4.2; pal.push([-LADO - 2.3 - (k % 2) * 1.2, z, k, 0.95 + (k % 3) * 0.12], [LADO + 2 + (k % 2) * 1.2, z + 1.4, k * 2 + 2, 1 + (k % 2) * 0.14]); } pal.push([-5, -14.3, 1, 1], [4.4, -14.6, 3, 1.1], [-10.5, -14.6, 5, 1.05], [10.2, -14.3, 2, 1]); varios(T.arbol, pal);
+    const LADO = ANCHO / 2, borde = l => l.map(([x, ...q]) => [x + Math.sign(x) * (LADO - 8), ...q]), pal = []; for (let k = 0; k < 7; k++) { const z = -12.5 + k * 4.2; pal.push([-LADO - 2.3 - (k % 2) * 1.2, z, k, 0.95 + (k % 3) * 0.12], [LADO + 2 + (k % 2) * 1.2, z + 1.4, k * 2 + 2, 1 + (k % 2) * 0.14]); } pal.push([-5, -14.3, 1, 1], [4.4, -14.6, 3, 1.1], [-10.5, -14.6, 5, 1.05], [10.2, -14.3, 2, 1]); libreVia = n === 1; varios(T.arbol, pal);
     varios('farol', borde([[-8.9, -7], [-8.9, 3.5], [8.9, -3.5], [8.9, 7]])); if (T.extra) varios(T.extra, borde(T.extra === 'canoa' ? [[-9.9, -4.2, 1.4], [9.8, 4.6, 1.8], [-10, 8.6, 1.5]] : [[-9.4, -4.4, 1.2, 1.15], [9.4, 0.6, -1.4, 1.1], [-9.5, 7.6, 1.8, 1.05], [9.5, 9.4, -1, 1.15], [-9.4, 1.2, 0.8, 0.9]]));
-    const mf = T.tinte ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, color: T.tinte }) : null; if (T.flor) { const flores = []; for (let k = 0; k < 46; k++) { const l = k % 2 ? 1 : -1; flores.push([l * (LADO + 1.2 + alAzar() * 2.4), (alAzar() - 0.5) * 30, alAzar() * 6, 0.6 + alAzar() * 0.5]); } varios(T.flor, flores, mf); }
+    const mf = T.tinte ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, color: T.tinte }) : null; if (T.flor) { const flores = []; for (let k = 0; k < 46; k++) { const l = k % 2 ? 1 : -1; flores.push([l * (LADO + 1.2 + alAzar() * 2.4), (alAzar() - 0.5) * 30, alAzar() * 6, 0.6 + alAzar() * 0.5]); } varios(T.flor, flores, mf); } libreVia = false;
     matas = MATAS.map(o => { const L = [], n = Math.round(o.w / 0.62), m = Math.round(o.d / 0.62); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) L.push([o.x - o.w / 2 + (i + 0.5) * o.w / n + (alAzar() - 0.5) * 0.12, o.z - o.d / 2 + (j + 0.5) * o.d / m + (alAzar() - 0.5) * 0.12, alAzar() * 6, 0.9 + alAzar() * 0.25]);
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, transparent: true, side: THREE.DoubleSide, color: T.tinte || '#ffffff' }); varios(T.mata, L, mat); return { o, mat }; });
     de('agua').forEach(o => { const m = propio(plano(new THREE.PlaneGeometry(o.w - 0.06, o.d - 0.06), new THREE.ShaderMaterial({ uniforms: { t: uAgua.t, d: { value: new THREE.Vector2(o.w, o.d) } }, vertexShader: 'varying vec2 q;uniform vec2 d;void main(){q=(uv-.5)*d;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
@@ -188,7 +196,19 @@ export async function crearEscena(canvas) {
   const gReto = new THREE.Group(), rFig = RETOS.map(r => { const m = pieza('rt_' + r.id); m.visible = false; m.traverse(o => { o.castShadow = false; }); gReto.add(m); return m; });
   const mR = (c, o) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: o, depthWrite: false, side: THREE.DoubleSide }), rSuelo = plano(new THREE.CircleGeometry(RETO.r, 48), mR('#ffffff', 0.12), 0.034), rBorde = plano(new THREE.RingGeometry(RETO.r - 0.1, RETO.r, 64), mR('#ffffff', 0.7), 0.036), rLleno = plano(new THREE.RingGeometry(RETO.r - 0.42, RETO.r - 0.06, 72, 1), mR('#ffffff', 0.95), 0.04);
   rSuelo.renderOrder = 1; rBorde.renderOrder = 2; rLleno.renderOrder = 3; gReto.add(rSuelo, rBorde, rLleno); gReto.visible = false; scene.add(gReto); let rTam = 0;
+  /* Tren: locomotora adelante y dos vagones; los bultos muestran lo cargado. Cofres con el pago en la estación de llegada */
+  const gTren = new THREE.Group(), bultos = [[], []], cofres = [0, 1].map(e => { const g = new THREE.Group(), c = pieza('ms_cofre', {}, new THREE.Group()), a = plano(new THREE.RingGeometry(0.85, 1.05, 40), mAro[e], 0.16); g.add(c, a); g.visible = false; scene.add(g); return g; });
+  { const l = pieza('ms_loco', {}, simple(2.8, 1.6, 1.2, '#c2364f')); l.position.x = 2.8; gTren.add(l); [0, 1].forEach(k => { const v = pieza('ms_vagon', {}, simple(2.6, 0.9, 1.2, '#1f8fc4')); v.position.x = -2.75 * k - 0.05; gTren.add(v); }); for (const e of [0, 1]) for (let k = 0; k < TREN.cupo; k++) { const b = pieza('ms_bulto', {}, new THREE.Group()); b.position.set(-2.75 * e - 0.8 + (k % 3) * 0.72, 0.56, k < 3 ? -0.27 : 0.27); b.visible = false; gTren.add(b); bultos[e].push(b); } gTren.traverse(o => { o.castShadow = false; }); gTren.visible = false; scene.add(gTren); }
+  const aviso = plano(new THREE.PlaneGeometry(ANCHO, TREN.via * 2), new THREE.MeshBasicMaterial({ color: '#ff4a3a', transparent: true, opacity: 0, depthWrite: false }), 0.05); aviso.renderOrder = 1; scene.add(aviso);
+  function pasarTren(p, t, dt) {
+    const si = p.vista === 1, r = p.retos[1], x = si ? trenEn(r) : null, falta = TREN.llega - r.t; gTren.visible = x !== null; aviso.visible = si && falta < 2.5 && falta > -TREN.entra; if (aviso.visible) aviso.material.opacity = 0.16 + Math.sin(t * 14) * 0.12;
+    if (x !== null) { const v = dt ? (x - (gTren.userData.x ?? x)) / dt : 0; gTren.userData.x = x; gTren.position.set(x, Math.abs(v) > 1 ? Math.abs(Math.sin(t * 22)) * 0.03 : 0, 0); gTren.rotation.y = r.dir > 0 ? 0 : Math.PI; bultos.forEach((l, e) => l.forEach((b, k) => { b.visible = k < r.carga[e]; }));
+      if (dt && fx.azar() < 0.45) fx.luz(x + r.dir * 3.8, 2.1, (fx.azar() - 0.5) * 0.2, '#ffffff', { vx: -v * 0.08 + 0.2, vy: 1.3, tam: 0.55, vida: 0.9, freno: 1 }); if (Math.abs(v) > 3) temblor = Math.max(temblor, 0.18); } else gTren.userData.x = undefined;
+    cofres.forEach((g, e) => { g.visible = si && r.cobro[e] > 0; if (g.visible) { g.position.set(r.lado * TREN.x, 0.1, e ? -TREN.z : TREN.z); g.children[0].position.y = 0.12 + Math.abs(Math.sin(t * 3.4)) * 0.28; g.children[0].rotation.y = Math.sin(t * 1.6) * 0.5; if (dt && fx.azar() < 0.2) fx.luz(g.position.x + (fx.azar() - 0.5), 0.8, g.position.z, '#ffd23c', { vy: 1.2, tam: 0.22, vida: 0.6 }); } });
+    if (p.vista === 2 && dt) { const h = p.retos[2].hace; if (h[0] > 0 || h[1] > 0 ? fx.azar() < 0.6 : fx.azar() < 0.08) fx.luz((fx.azar() - 0.5) * 0.7, 1.35, (fx.azar() - 0.5) * 0.7, h[0] > 0 || h[1] > 0 ? (fx.azar() < 0.5 ? '#8dff9a' : '#ffe27a') : '#8dff9a', { vy: 1.6, tam: 0.26, vida: 0.8 }); }
+  }
   function retar(p, t, dt) {
+    pasarTren(p, t, dt); if (p.vista % 3) { gReto.visible = false; return; }
     const w = p.vista, r = p.retos[w], listo = !r.pausa; gReto.visible = true; rTam += ((listo ? 1 : 0) - rTam) * Math.min(1, dt * 7); rFig.forEach((m, i) => { m.visible = i === w && rTam > 0.03; });
     const m = rFig[w], v = r.eq >= 0 ? r.v : 0; m.scale.setScalar(1.25 * rTam * (1 + v * 0.25)); m.position.set(0, 3.1 + Math.sin(t * 2.2) * 0.14, 0); m.rotation.y = Math.sin(t * 0.9) * 0.5;
     rBorde.material.opacity = listo ? 0.55 + Math.sin(t * 4) * 0.2 : 0.15; rSuelo.material.opacity = listo ? 0.13 : 0.03; const c = r.eq < 0 ? '#ffffff' : EQUIPO[r.eq]; rSuelo.material.color.set(c); rLleno.material.color.set(c); rLleno.visible = v > 0.01; rLleno.geometry.setDrawRange(0, Math.ceil(v * 72) * 6);
@@ -219,6 +239,10 @@ export async function crearEscena(canvas) {
   /* Destellos de cada suceso */
   const TONO = { kora: '#ff9f1c', arancel: '#ff5a2a', oferto: '#e8a020', tasa: '#3fb4ff', lia: '#ff7ab0', infla: '#ff5c9d', chispa: '#19d3ea', eco: '#5fc934', mona: '#9a4dff', nilo: '#ffc02e' };
   function suceso(e) { const u = e.u, c = u && EQUIPO[u.eq], ve = u && (u.eq === 0 || U.length);
+    if (e.k === 'sube') { polvo(u.x, 0, 0.4, 0, 0, 0.9); fx.estallido(u.x, 1, 0, '#ffd9a0', 14, 0.9); return; }
+    if (e.k === 'gana') { const x = u.x, z = u.z; if (!efk || !efk.lanza('item_dron', x, 0.1, z)) fx.estallido(x, 1, z, '#ffd23c', 34, 1.8); corona(x, z, 8, 0.34, 2.2); return; }
+    if (e.k === 'aporta') { fx.estallido(0, 1.3, 0, '#8dff9a', 16, 0.9, { color2: '#ffffff' }); fx.onda(0, 0.12, 0, c, { radio: 2.6, vida: 0.4 }); return; }
+    if (e.k === 'hecha') { const z = u.eq ? -2.1 : 2.1; if (!efk || !efk.lanza('item_seguro', 0, 0.1, z)) fx.estallido(0, 1, z, '#8dff9a', 36, 1.6, { color2: '#ffffff' }); fx.onda(0, 0.12, 0, c, { radio: 4, vida: 0.7 }); return; }
     if (e.k === 'reto') { const r = RETOS[e.r]; if (!efk || !efk.lanza(r.fx, 0, 0.1, 0)) fx.estallido(0, 1.6, 0, c, 44, 2, { color2: '#ffffff' }); fx.onda(0, 0.12, 0, c, { radio: 6.5, vida: 0.9 }); corona(0, 0, 9, 0.36, 2.4); temblor = Math.max(temblor, 0.7); return; }
     if (e.k === 'item') { const it = ITEMS[e.i], F = U[u.id], bomba = it.id === 'burbuja' || it.id === 'choque', col = u.eq === 0 ? it.color : '#ff5a2a'; if (F) { F.pose = 0; figurarItem(u, F, it.id); }
       if (!efk || !efk.lanza('item_' + it.id, e.x, 0.08, e.z)) { fx.onda(e.x, 0.12, e.z, it.color, { radio: bomba ? 6 : 3, vida: bomba ? 0.9 : 0.6 }); fx.estallido(e.x, 0.9, e.z, it.color, 40, 1.8, { color2: '#ffffff' }); }

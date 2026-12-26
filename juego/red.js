@@ -8,6 +8,8 @@ export const CADA = 140, CALLA = 1500, AUSENTE = 2600, VENTANA = 0.9;
 const r1 = n => +(+n || 0).toFixed(1), r2 = n => +(+n || 0).toFixed(2), N = Number, c36 = (n, l) => Math.max(0, Math.round(n)).toString(36).padStart(l, '0'), d36 = t => parseInt(t, 36);
 
 /* ══════════ Textos ══════════ */
+/* Par [equipo 0, equipo 1] visto desde cada lado */
+const dos = (yo, l) => (yo < 3 ? l.slice() : [l[1], l[0]]);
 /* yo = lugar de quien escribe o lee: del segundo equipo, el mapa va girado */
 const signo = yo => (yo < 3 ? 1 : -1), eqV = (yo, eq) => (yo < 3 ? eq : 1 - eq);
 export function escribirFoto(p, { yo, turno, epoca, seq }) {
@@ -18,8 +20,8 @@ export function escribirFoto(p, { yo, turno, epoca, seq }) {
   p.diario = p.diario.filter(e => p.t - e.t < VENTANA);
   const e = p.diario.map(e => { const s = e.u.s, c = e.n + ',' + e.k[0] + (e.k === 'cansado' ? 'a' : ''); 
     return e.k === 'lanzar' ? [c, s, pos(e.ux, e.uz), r2(e.dx * g), r2(e.dz * g), r1(e.hasta)].join(',') : e.k === 'toque' ? [c, s, e.por.s, e.dano, pos(e.x, e.z), r1(e.ix * g), r1(e.iz * g)].join(',')
-      : e.k === 'cansado' ? [c, s, e.por.s, e.cuantos || 0].join(',') : e.k === 'entra' ? [c, s, e.a].join(',') : e.k === 'vender' ? [c, s, e.v, e.cuantos || 0, e.x].join(',') : e.k === 'item' ? [c, s, e.i].join(',') : e.k === 'reto' ? [c, s, e.r].join(',') : e.k === 'poder' ? [c, s].join(',') : e.k === 'tomar' ? [c.replace(',t', ',o'), s].join(',') : ''; }).filter(Boolean).join(';');
-  return [yo, epoca, seq, turno, p.marcador[eqV(yo, 0)], p.marcador[eqV(yo, 1)], u, q, b, z, p.solo ? eqV(yo, p.solo.eq) + ',' + r1(p.solo.t) : '', e, p.retos.map(r => [r.eq < 0 ? -1 : eqV(yo, r.eq), r2(r.v), r1(r.pausa)].join(',')).join(';')].join('|');
+      : e.k === 'cansado' ? [c, s, e.por.s, e.cuantos || 0].join(',') : e.k === 'entra' ? [c, s, e.a].join(',') : e.k === 'vender' ? [c, s, e.v, e.cuantos || 0, e.x].join(',') : e.k === 'item' ? [c, s, e.i].join(',') : e.k === 'reto' ? [c, s, e.r].join(',') : e.k === 'sube' || e.k === 'gana' ? [c, s, e.v].join(',') : e.k === 'aporta' ? [c, s, e.i].join(',') : e.k === 'hecha' ? [c, s].join(',') : e.k === 'poder' ? [c, s].join(',') : e.k === 'tomar' ? [c.replace(',t', ',o'), s].join(',') : ''; }).filter(Boolean).join(';');
+  return [yo, epoca, seq, turno, p.marcador[eqV(yo, 0)], p.marcador[eqV(yo, 1)], u, q, b, z, p.solo ? eqV(yo, p.solo.eq) + ',' + r1(p.solo.t) : '', e, p.retos.map((r, w) => (w === 1 ? [r2(r.t), r.dir * g, r.lado * g, ...dos(yo, r.carga), ...dos(yo, r.cobro)] : w === 2 ? [...dos(yo, r.hay), ...dos(yo, r.hace).map(r1)] : [r.eq < 0 ? -1 : eqV(yo, r.eq), r2(r.v), r1(r.pausa)]).join(',')).join(';')].join('|');
 }
 const partir = (t, s) => (t ? t.split(s) : []);
 export function leerFoto(txt) {
@@ -31,7 +33,7 @@ export function leerFoto(txt) {
   f.b = partir(a[8], ';').map(t => { const n = t.split(',').map(N); return { id: n[0], x: n[1], z: n[2], w: n[3], d: n[4], eq: n[5], t: n[6], en: n[7] }; });
   f.z = partir(a[9], ';').map(t => { const n = t.split(',').map(N); return { id: n[0], w: n[1], x: n[2], z: n[3], r: n[4], eq: n[5], t: n[6], cura: !!n[7] }; });
   f.solo = a[10] ? { eq: N(a[10].split(',')[0]), t: N(a[10].split(',')[1]) } : null; f.e = partir(a[11], ';').map(t => { const b = t.split(','); return { n: N(b[0]), k: b[1], a: b.slice(2).map(N) }; });
-  f.r = partir(a[12], ';').map(t => { const n = t.split(',').map(N); return { eq: n[0], v: n[1], pausa: n[2] }; });
+  f.r = partir(a[12], ';').map(t => t.split(',').map(N));
   return f;
 }
 export function escribirMio(p, { yo, turno, seq }) {
@@ -58,12 +60,15 @@ export function aplicarFoto(p, f, yo, m) {   /* m = memoria del turno: { ev, mia
   const viejos = new Map(p.productos.map(q => [q.id, q])); p.productos = f.q.map(q => { const v = viejos.get(q.id), x = q.x * g, z = q.z * g; if (v) { v.x = x; v.z = z; v.k = q.k; v.w = q.w; return v; } return { id: q.id, w: q.w, k: q.k, x, z, t: primera ? 1 : 0, de: null }; });
   if (!me.fuera) for (const q of p.productos) if (q.tomado && me.carga.length < 3) me.carga = me.carga.concat(q.k);   /* lo recogido que quien manda aún no confirma */
   p.barreras = f.b.map(b => ({ ...b, x: b.x * g, z: b.z * g, eq: eqV(yo, b.eq), m: 'barrera' })); p.zonas = f.z.map(z => ({ ...z, x: z.x * g, z: z.z * g, eq: eqV(yo, z.eq) }));
-  if (f.r.length === 4) p.retos = f.r.map(r => ({ ...r, eq: r.eq < 0 ? -1 : eqV(yo, r.eq) }));
+  if (f.r.length === 4) p.retos = f.r.map((n, w) => ({ eq: -1, v: 0, pausa: 0, ...(w === 1 ? { t: n[0], dir: n[1] * g, lado: n[2] * g, carga: dos(yo, n.slice(3, 5)), cobro: dos(yo, n.slice(5, 7)) } : w === 2 ? { hay: dos(yo, n.slice(0, 2)), hace: dos(yo, n.slice(2, 4)) } : { eq: n[0] < 0 ? -1 : eqV(yo, n[0]), v: n[1], pausa: n[2] }) }));
   /* Lo que pasó desde la foto anterior. Lo propio ya se vio al instante: solo falta lo que decide quien manda */
   for (const e of f.e) { if (e.n <= m.ev) continue; m.ev = e.n; if (primera) continue; const u = de(e.a[0]); if (!u) continue; const a = e.a;
     if (e.k === 'l') { if (u !== me && !u.fuera && u.w >= 0) { const x = u.x, z = u.z; u.x = a[1] * g; u.z = a[2] * g; p.red.lanza(u, a[3] * g, a[4] * g, a[5]); u.x = x; u.z = z; } }
     else if (e.k === 'p') { if (u !== me) p.red.ver('poder', { u }); }
     else if (e.k === 'i') { if (u !== me) p.red.ver('item', { u, i: a[1], x: u.x, z: u.z }); }
+    else if (e.k === 's' || e.k === 'g') p.red.ver(e.k === 's' ? 'sube' : 'gana', { u, v: a[1] });
+    else if (e.k === 'a') p.red.ver('aporta', { u, i: a[1] });
+    else if (e.k === 'h') p.red.ver('hecha', { u, w: 2 });
     else if (e.k === 'r') p.red.ver('reto', { u, r: a[1], w: a[1] });
     else if (e.k === 'e') { if (u !== me && u.w >= 0 && !u.va && !u.fuera) p.red.entrar(u, a[1]); }
     else if (e.k === 't') { u.toque = 0.18; u.visto = 1; u.quieto = 0; if (u === me) { u.gx += a[5] * g; u.gz += a[6] * g; } p.red.ver('toque', { u, por: de(a[1]), dano: a[2], x: a[3] * g, z: a[4] * g }); }
