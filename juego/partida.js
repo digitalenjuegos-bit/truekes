@@ -46,7 +46,9 @@ const ALIADO_F = { vel: 0.9, reac: 0.37, tira: 0.58, falla: 0.18 };
 /* Batalla final: vida de cada equipo por segundo previsto; normalmente termina antes del tope */
 /* Vida extra del equipo (%): hasta ACIERTOS por responder bien y MISION por cada misión experta; se promedia entre sus estudiantes. Un equipo sin estudiantes lleva BONO_JUEGO */
 export const ACIERTOS = 25, MISION = 5, BONO_JUEGO = 0.12;
-export const VIDA = 25, REMONTA = 0.72;   /* al equipo que va perdiendo cada golpe le quita menos: la batalla se decide al final */
+/* En la batalla final, dominar el círculo de la Costa le quita vida al rival; en el último tramo (30 % del tiempo) cada golpe quita más */
+export const DOMINA = 0.06, DECIDE = 0.3, FUERTE = 1.6;
+export const VIDA = 18, REMONTA = 0.72;   /* al equipo que va perdiendo cada golpe le quita menos: la batalla se decide al final */
 export const PUESTO = [{ x: 0, z: 9.6 }, { x: 0, z: -9.6 }], RADIO_PUESTO = 1.5;
 const VAGON = [{ x: 0, z: 0, w: TREN.w, d: TREN.d, m: 'tren' }];
 const C = 0.5, NX = ANCHO / C, NZ = FONDO / C, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -59,7 +61,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   const al = equipo ? equipo.slice(1, 3).map(q => q.tipo) : aliados || sortear(2, [tipo], azar), ri = equipo ? equipo.slice(3).map(q => q.tipo) : contra || sortear(3, [], azar), base = NIVEL[nivel] || NIVEL.normal, dif = final ? NIVEL_F[nivel] || NIVEL_F.normal : base;
   const nuevo = (id, eq, tipo, x, humano) => ({ id, eq, tipo, w: mundo, va: null, pisa: 0, sale: false, humano: !!humano, nivel: 0, racha: 0, x, z: PUESTO[eq].z, sx: x, x0: 0, z0: 0, vx: 0, vz: 0, dx: 0, dz: eq ? 1 : -1, carga: [], energia: TIPOS[tipo].energia * AGUANTE, max: TIPOS[tipo].energia * AGUANTE, escudo: 0, caro: 0, fuerte: 0, turbo: 0, quieto: 9, tiros: CARGAS, repone: 0, espera: 0, fuera: 0, lento: 0, rapido: 0, visto: 0, gx: 0, gz: 0, toque: 0, piensa: azar() * 0.3, meta: null, ia: eq ? dif : final ? ALIADO_F : ALIADO, cargas: 0, s: id, gente: !!humano, nombre: '', v: 0, lejos: false, desde: 0, muertes: 0, mia: [0, 0, 0], tx: x, tz: PUESTO[eq].z, visto_t: 0 });
   const p = { modo, vida: [vida, vida], vidaMax: vida, bono: [0, 0], gana: null, hechas: null, bolsa: { ...bolsa }, bombas: [], diario: [], nEv: 1, acciones: [], nAc: 1, rival: cargaRival, mundo, enMata, t: 0, quedan: segundos, marcador: marcador.slice(), propias: 0, cansados: 0, viajes: 0, fuera: 0, vista: mundo, desde: 0, demanda: mundo * 3 + demanda, productos: [], paquetes: [], barreras: [], eventos: [], sale: [0, 0.2, 0.4, 0.6], prox: 1, fin: false,
-    u: [nuevo(0, 0, tipo, 0, true), nuevo(1, 0, al[0], -1.8), nuevo(2, 0, al[1], 1.8), nuevo(3, 1, ri[0], -1.8), nuevo(4, 1, ri[1], 1.8), nuevo(5, 1, ri[2], 0)], zonas: [], solo: null, retos: [0, 1, 2, 3].map(w => ({ eq: -1, v: 0, pausa: 4, ...(w === 1 ? { t: 3, dir: 1, lado: 1, carga: [0, 0], cobro: [0, 0] } : w === 2 ? { hay: [0, 0], hace: [0, 0] } : {}) })) };
+    u: [nuevo(0, 0, tipo, 0, true), nuevo(1, 0, al[0], -1.8), nuevo(2, 0, al[1], 1.8), nuevo(3, 1, ri[0], -1.8), nuevo(4, 1, ri[1], 1.8), nuevo(5, 1, ri[2], 0)], zonas: [], solo: null, retos: [0, 1, 2, 3].map(w => ({ eq: -1, v: 0, pausa: final ? 20 : 4, ...(w === 1 ? { t: 3, dir: 1, lado: 1, carga: [0, 0], cobro: [0, 0] } : w === 2 ? { hay: [0, 0], hace: [0, 0] } : {}) })) };
   if (equipo) p.u.forEach((u, i) => { const q = equipo[i]; Object.assign(u, { s: q.s, gente: q.gente, nombre: q.nombre, v: q.v, lejos: q.gente && i > 0 }); });
   const cargarRival = eq => { const l = p.u.filter(o => o.eq !== eq && !o.gente); if (l.length) l[Math.floor(azar() * l.length)].cargas = 1; };
   p.u[0].cargas = cargas; if (cargaRival && modo !== 'sigue') cargarRival(0);
@@ -114,7 +116,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   }
   function pensar(u) {
     const casa = { ...PUESTO[u.eq] }, v = blanco(u), mi = !final && resta() > 4 && u.energia > u.max * 0.3 ? mision(u) : null, otra = mi || final ? -1 : adonde(u);
-    if (final) u.meta = cazar(u);
+    if (final) { u.meta = cazar(u); if (u.w === 0 && !p.retos[0].pausa && Math.hypot(u.x, u.z) < 9 && u === p.u.find(o => o.eq === u.eq && !activo(o) && !o.fuera && o.w === 0)) { if (!(u.punto && libre(u.punto.x, u.punto.z, u.eq, R + 0.1, 0)) || azar() < 0.2) for (let k = 0; k < 6; k++) { const a = azar() * 6.283, q = { x: Math.cos(a) * 2.3, z: Math.sin(a) * 2.3 }; if (libre(q.x, q.z, u.eq, R + 0.1, 0)) { u.punto = q; break; } } if (u.punto) u.meta = { ...u.punto, reto: true }; } }
     else if (mi) u.meta = mi;
     else if (otra >= 0) { const b = MUNDOS[u.w].bocas.filter(q => q.a === otra).sort((a, c) => dist(a, u) - dist(c, u))[0]; u.meta = { x: b.x, z: b.z, boca: otra }; }
     else if ((u.carga.length >= cupo(u)) || (u.carga.length && resta() < 5 + dist(u, casa) / 4) || (u.energia < u.max * 0.32 && u.quieto < 3)) u.meta = casa;
@@ -163,7 +165,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   function soltar(u) { u.carga.splice(0).forEach(k => { for (let j = 0; j < 9; j++) { const a = azar() * 7, r = 0.5 + azar() * 0.9, x = u.x + Math.cos(a) * r, z = u.z + Math.sin(a) * r; if (libre(x, z, -1, 0.3, u.w)) return sembrar(u.w, x, z, k, { x: u.x, z: u.z }); } sembrar(u.w, u.x, u.z, k, { x: u.x, z: u.z }); }); }
   function recibe(v, q) {
     if (p.modo === 'sigue') return;   /* los golpes los decide quien manda */
-    let dano = q.dano; if (v.escudo > 0) { const e = Math.min(v.escudo, dano); v.escudo -= e; dano -= e; } if (final && p.vidaMax) { p.vida[v.eq] = Math.max(0, p.vida[v.eq] - Math.min(dano, v.energia) * (p.vida[1 - v.eq] - p.vida[v.eq] > p.vidaMax * 0.08 ? REMONTA : 1)); if (!p.vida[v.eq] && p.gana === null) { p.gana = 1 - v.eq; p.cayo = true; } } v.energia -= dano; v.quieto = 0; v.toque = 0.18; v.visto = 1; v.gx += q.dx * q.T.empuja * EMPUJE; v.gz += q.dz * q.T.empuja * EMPUJE; di('toque', { u: v, por: q.u, dano: Math.round(q.dano), x: q.x, z: q.z, ix: q.dx * q.T.empuja * EMPUJE, iz: q.dz * q.T.empuja * EMPUJE });
+    let dano = q.dano; if (v.escudo > 0) { const e = Math.min(v.escudo, dano); v.escudo -= e; dano -= e; } if (final && p.vidaMax) { p.vida[v.eq] = Math.max(0, p.vida[v.eq] - Math.min(dano, v.energia) * (p.decide() ? FUERTE : 1) * (p.vida[1 - v.eq] - p.vida[v.eq] > p.vidaMax * 0.08 ? REMONTA : 1)); if (!p.vida[v.eq] && p.gana === null) { p.gana = 1 - v.eq; p.cayo = true; } } v.energia -= dano; v.quieto = 0; v.toque = 0.18; v.visto = 1; v.gx += q.dx * q.T.empuja * EMPUJE; v.gz += q.dz * q.T.empuja * EMPUJE; di('toque', { u: v, por: q.u, dano: Math.round(q.dano), x: q.x, z: q.z, ix: q.dx * q.T.empuja * EMPUJE, iz: q.dz * q.T.empuja * EMPUJE });
     if (v.energia <= 0) { const n = v.carga.length; di('cansado', { u: v, por: q.u, n }); soltar(v); v.energia = 0; v.escudo = 0; v.fuera = 3; v.muertes++; v.meta = null; if (q.u.humano) p.cansados++; if (activo(q.u)) q.u.mia[2]++; }
   }
   function tomar(u, q) { u.carga.push(q.k); p.productos.splice(p.productos.indexOf(q), 1); u.piensa = Math.min(u.piensa, 0.05); di('tomar', { u, q }); }
@@ -190,8 +192,9 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     const r = p.retos[w]; if (r.pausa > 0) { r.pausa = Math.max(0, r.pausa - dt); return; } const en = p.u.filter(u => u.w === w && !u.fuera && Math.hypot(u.x, u.z) < RETO.r), a = en.filter(u => !u.eq).length, b = en.length - a;
     if (a && a === b) return; if (!en.length) { r.v = Math.max(0, r.v - dt * 0.12); return; } const eq = a > b ? 0 : 1, n = Math.abs(a - b);
     if (r.eq !== eq) { r.v -= dt * 0.5; if (r.v <= 0) { r.v = 0; r.eq = eq; } return; }
-    r.v += dt * (0.55 + 0.45 * n) / RETO.seg; if (r.v < 1) return; r.v = 0; r.eq = -1; r.pausa = RETO.descanso; const mios = p.u.filter(u => u.eq === eq && !u.fuera), u = en.find(activo) || en[0];
-    if (w === 0) for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.4, x = Math.cos(a) * 2.6, z = Math.sin(a) * 2.6; sembrar(w, x, z, Math.floor(azar() * 3), { x: 0, z: 0 }); }
+    r.v += dt * (0.55 + 0.45 * n) / RETO.seg; if (r.v < 1) return; r.v = 0; r.eq = -1; r.pausa = final ? 30 : RETO.descanso; const mios = p.u.filter(u => u.eq === eq && !u.fuera), u = en.find(activo) || en[0];
+    if (final) { if (p.vidaMax && p.gana === null) p.vida[1 - eq] = Math.max(1, p.vida[1 - eq] - DOMINA * p.vidaMax); }
+    else if (w === 0) for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.4, x = Math.cos(a) * 2.6, z = Math.sin(a) * 2.6; sembrar(w, x, z, Math.floor(azar() * 3), { x: 0, z: 0 }); }
     else { p.marcador[eq] += RETO.puntos; const h = en.filter(activo); h.forEach((o, i) => { const v = Math.floor(RETO.puntos / h.length) + (i < RETO.puntos % h.length ? 1 : 0); if (o.humano) p.propias += v; o.mia[0] += v; }); }
     di('reto', { u, r: w, w });
   }
@@ -234,7 +237,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     if (p.fin) return; p.t += dt; p.quedan -= dt; const sigue = p.modo === 'sigue';
     if (!sigue) for (let w = 0; w < 4; w++) if ((p.sale[w] -= dt) <= 0) { p.sale[w] = 0.95; if (p.productos.reduce((n, q) => n + (q.w === w), 0) < 9) brotar(w); }
     p.productos.forEach(q => { q.t += dt; if (sigue) return; if (q.va) { const d = dist(q, q.va); if (q.va.fuera || q.va.w !== q.w || q.va.carga.length >= cupo(q.va) || d < 0.5) q.va = null; else { q.x += (q.va.x - q.x) / d * 8 * dt; q.z += (q.va.z - q.z) / d * 8 * dt; } } if (!q.va && !libre(q.x, q.z, -1, 0.2, q.w)) { q.x += (0.01 - q.x) * dt; q.z += (q.z > 0 ? 1 : -1) * dt * 2; } });
-    tren(dt, sigue); taller(dt, sigue); if (!sigue) { reto(0, dt); reto(3, dt); if (!continua && p.quedan < 0.8 && !p.liquidado) liquidar(); }
+    tren(dt, sigue); taller(dt, sigue); if (!sigue) { reto(0, dt); if (!final) reto(3, dt); if (!continua && p.quedan < 0.8 && !p.liquidado) liquidar(); }
     if (!sigue) p.bombas = p.bombas.filter(b => (b.t -= dt) > 0 || estallar(b));
     if (p.solo && (p.solo.t -= dt) <= 0) p.solo = null; p.zonas = p.zonas.filter(o => (o.t -= dt) > 0); for (const o of p.zonas) for (const u of p.u) if (!u.fuera && u.w === o.w && dist(u, o) < o.r) { if (o.cura && u.eq === o.eq) u.energia = Math.min(u.max, u.energia + 26 * AGUANTE * dt); else if (!o.cura && u.eq !== o.eq) u.lento = Math.max(u.lento, 0.15); } p.barreras = p.barreras.filter(b => (b.t -= dt) > 0);
     for (const u of p.u) {
@@ -292,6 +295,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     for (const u of p.u) { const a = antes.u.find(o => o.s === u.s); if (!a) continue; const w = a.va ? a.va.a : a.w; u.w = w < 0 ? 0 : w; if (a.fuera) continue; u.x = u.x0 = u.tx = a.va ? a.va.x : a.x; u.z = u.z0 = u.tz = a.va ? a.va.z : a.z; u.sale = true; u.dx = a.dx; u.dz = a.dz; u.carga = a.carga.slice(); u.energia = Math.max(0.35, a.energia / a.max) * u.max; u.tiros = Math.max(3, a.tiros); u.regreso = a.regreso; }
     p.vista = p.u[0].w;
   }
+  p.decide = () => final && p.vidaMax > 0 && p.quedan <= p.vidaMax / VIDA * DECIDE;
   /* Suma la vida extra que falte (los aciertos de un compañero pueden llegar un instante después) */
   p.abonar = () => { if (!final || !p.vidaMax || p.gana !== null) return; [0, 1].forEach(e => { const L = p.u.filter(u => u.eq === e && (u.gente || u.humano)), b = L.length ? L.reduce((s, u) => s + (u.aporte || 0), 0) / L.length / 100 : BONO_JUEGO; if (b > p.bono[e] + 1e-6) { p.vida[e] += (b - p.bono[e]) * p.vidaMax; p.bono[e] = b; } }); };
   return Object.assign(p, { red, paso, seVe: v => v.w === p.vista && seVe(v, 0), aqui: q => (q.en ?? q.w) === p.vista && !q.tomado, libre, rumbo, poder: () => poder(p.u[0]),
