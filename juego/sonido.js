@@ -63,6 +63,9 @@ export const sonar = {
   paso(a = 1) { con(a, () => { ruido(0.09, { vol: 0.26, f: 420 + Math.random() * 160, q: 0.8 }); }); },
   cansado(a = 1) { con(a, () => { tono(620, 0.5, { tipo: 'triangle', vol: 0.13, fin: 130, vib: 9 }); tono(100, 0.2, { vol: 0.24, fin: 50, a: 0.42 }); ruido(0.12, { vol: 0.13, f: 350, a: 0.42 }); }); },
   vuelve() { serie([392, 587, 784], 0.06, 0.14, { tipo: 'triangle', vol: 0.09 }); },
+  /* viaje por el túnel: el aire que baja y las campanas de la otra plaza */
+  entra(a = 1) { con(a, () => { ruido(0.42, { vol: 0.24, f: 1900, fin: 240, q: 1.4, sube: 0.05 }); tono(520, 0.34, { tipo: 'triangle', vol: 0.08, fin: 150, vib: 11 }); }); },
+  sale(a = 1) { con(a, () => { ruido(0.3, { vol: 0.18, f: 260, fin: 1700, q: 1.4, sube: 0.08 }); [440, 660, 990].forEach((f, i) => metal(f, 0.32, 0.05, 0.1 + i * 0.07)); }); },
   tomar() { tono(620, 0.07, { tipo: 'triangle', vol: 0.09, fin: 820 }); },
   vender(n = 1) { for (let i = 0; i < Math.min(4, n + 1); i++) tono(880 + i * 180, 0.09, { tipo: 'triangle', vol: 0.09, a: i * 0.06 }); metal(1760, 0.3, 0.035, 0.1); },
   rival() { tono(260, 0.12, { tipo: 'triangle', vol: 0.06, fin: 200 }); },

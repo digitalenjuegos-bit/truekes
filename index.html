@@ -25,6 +25,7 @@
     <li><b>Responde la pregunta.</b> Si aciertas, cargas tu poder. Si fallas, un rival carga el suyo.</li>
     <li><b>Recoge productos</b> en el centro de la plaza, hasta tres, y <b>véndelos en tu puesto</b>, abajo.</li>
     <li><b>Recorre cuatro mundos:</b> Costa, Sierra, Amazonía y Galápagos. Cada uno tiene su plaza y sus productos.</li>
+    <li><b>Viaja por los túneles:</b> detente un momento sobre uno y sales en la región de su letrero. Lo que vendes <b>fuera de su región vale doble</b>.</li>
     <li><b>Mira la demanda:</b> en cada ronda un producto se vende al doble.</li>
     <li><b>Lanza paquetes</b> a los rivales. Si uno se queda sin energía, suelta lo que lleva y vuelve a su puesto.</li>
     <li><b>Escóndete entre las plantas:</b> ahí no te ven mientras no lances.</li>
@@ -41,7 +42,7 @@
 <main id="juego" hidden>
   <div id="tkNombres" aria-hidden="true"></div>
   <div class="tk-marca mia"><img id="tkIco0" alt=""><b id="tkP0">0</b><small>TU EQUIPO</small></div>
-  <div class="tk-centro"><b id="tkReloj">0:00</b><span id="tkDem"></span></div>
+  <div class="tk-centro"><b id="tkReloj">0:00</b><span id="tkDem"></span><em id="tkDonde" hidden></em></div>
   <div class="tk-marca suya"><small>RIVALES</small><b id="tkP1">0</b><img id="tkIco1" alt=""></div>
   <div class="tk-lado"><span id="tkPreg"></span><button id="tkMudo" type="button" aria-label="Sonido"></button><button id="tkPausa" type="button" aria-label="Pausa">⏸</button></div>
   <div class="tk-gran" id="tkGran" aria-live="polite"></div>
@@ -50,6 +51,7 @@
   <div class="tk-palanca" id="tkMover"><i></i></div>
   <div class="tk-boton tirar" id="tkTirar"><i></i><span>LANZAR</span></div>
   <button class="tk-boton poder" id="tkPoder" type="button"><i>⚡</i><span id="tkPoderN">PODER</span><em id="tkPoderC"></em></button>
+  <div class="tk-paso" id="tkPaso" hidden aria-hidden="true"><b></b></div>
   <div class="tk-mapa" id="tkMapa" hidden aria-live="polite"></div>
   <div class="ev-overlay" id="tkCapa" hidden><div class="ev-card tk-card" id="tkCard"></div></div>
 </main>

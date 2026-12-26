@@ -11,7 +11,7 @@ import { avisoPlazo } from '../base/tareas.js';
 import { crearCelebracion } from './celebrar.js';
 import { sonar, musica, alternarMudo, estaMudo } from './sonido.js';
 import { crearPartida, sortear, segundosPorRonda, TIPOS } from './partida.js';
-import { MUNDOS, mundoDe } from './mundos.js';
+import { MUNDOS, PRODUCTOS, mundoDe } from './mundos.js';
 import { crearMapa } from './mapa.js';
 import { crearEscena, EQUIPO } from './escena.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -46,7 +46,7 @@ function elegir() {
   abrir('ancha', el('h2', null, 'ELIGE TU COMERCIANTE'), g, f); ver('kora');
 }
 /* La plaza se ve quieta detrás de la pregunta */
-function preparar() { if (!st.tipo) return; P = crearPartida({ tipo: st.tipo, nivel: NIVEL_R, marcador: st.marcador, cargas: st.cargas, cargaRival: st.rival, segundos: SEG, demanda: st.demanda, mundo: st.mundo, aliados: st.aliados, contra: st.contra }); P.u.forEach(u => { u.x0 = u.x; u.z0 = u.z; }); if (E3) { E3.mundo(st.mundo); E3.unidades(P); } nombres(); tablero(true); }
+function preparar() { if (!st.tipo) return; P = crearPartida({ tipo: st.tipo, nivel: NIVEL_R, marcador: st.marcador, cargas: st.cargas, cargaRival: st.rival, segundos: SEG, demanda: st.demanda, mundo: st.mundo, aliados: st.aliados, contra: st.contra }); P.u.forEach(u => { u.x0 = u.x; u.z0 = u.z; }); vista = st.mundo; $('tkPaso').hidden = true; if (E3) { E3.mundo(st.mundo); E3.unidades(P); } nombres(); tablero(true); }
 const mapa = crearMapa($('tkMapa'), N, { sonido: () => sonar.paso(1.6) });
 async function siguiente() {
   if (cerrada || terminado) return; const p = sesion.preguntas.find(x => !respondidas.has(x.pos)); if (!p) return finalizar();
@@ -73,18 +73,24 @@ function presentar() {
   const m = el('div', 'medio'); m.append(el('span', null, 'RIVALES'), el('i', null, '⇅'), el('span', null, 'TU EQUIPO')); const c = el('p', 'cuenta', 'El mercado abre en '); c.append(n); v.replaceChildren(fila(1), m, fila(0), c); v.hidden = false; presentando = { t: 3.4, n };
 }
 function empezarRonda() { if (cerrada || terminado) return; celebra.limpiar(); capa.hidden = true; const primera = !st.rondas && st.fase === 'listo'; st.fase = 'arena'; guardar(); preparar(); if (primera) presentar(); cuenta = 3; espera = 0; acum = 0; ultimo = performance.now(); }
-function acabarRonda() { st.marcador = P.marcador.slice(); st.ventas += P.propias; st.cansados += P.cansados; st.cargas = P.u[0].cargas; st.rival = 0; st.rondas++; st.fase = 'entre'; guardar(); sonar.fin(); const d = st.marcador[0] - st.marcador[1]; gran(respondidas.size >= N ? '¡TERMINÓ EL MERCADO!' : d > 0 ? '¡VAN GANANDO!' : d < 0 ? 'VAN PERDIENDO' : 'EMPATE', st.marcador[0] + ' a ' + st.marcador[1], null, 1900); quedaFin = 1.9; }
+function acabarRonda() { st.marcador = P.marcador.slice(); st.ventas += P.propias; st.fuera = (st.fuera || 0) + P.fuera; st.cansados += P.cansados; st.cargas = P.u[0].cargas; st.rival = 0; st.rondas++; st.fase = 'entre'; guardar(); sonar.fin(); const d = st.marcador[0] - st.marcador[1]; gran(respondidas.size >= N ? '¡TERMINÓ EL MERCADO!' : d > 0 ? '¡VAN GANANDO!' : d < 0 ? 'VAN PERDIENDO' : 'EMPATE', st.marcador[0] + ' a ' + st.marcador[1], null, 1900); quedaFin = 1.9; }
 const PASO = 1 / 60; let acum = 0;
 /* Lo lejano se oye más bajo y lo que está escondido no se delata */
 const cerca = (x, z) => Math.max(0, 1 - Math.hypot(x - P.u[0].x, z - P.u[0].z) / 13), oye = u => u.humano ? 1 : P.seVe(u) || u.eq === 0 ? cerca(u.x, u.z) * 0.45 : 0;
 if (E3) E3.alPisar = () => sonar.paso();
 function sucesos() {
-  for (const e of P.eventos.splice(0)) { if (E3) E3.suceso(e); const u = e.u, yo = u && u.humano;
+  for (const e of P.eventos.splice(0)) { const u = e.u, yo = u && u.humano, aqui = e.w === P.vista; if (E3 && aqui) E3.suceso(e); if (!aqui && e.k !== 'vender' && !yo) continue;   /* lo de otras plazas no se ve ni se oye */
     if (e.k === 'tomar' && yo) sonar.tomar(); else if (e.k === 'lanzar') { const a = oye(u); if (a > 0.08) sonar.lanzar(u.tipo, a); } else if (e.k === 'cae') { const a = cerca(e.x, e.z) * 0.6; if (a > 0.1) sonar.cae(e.tipo, a); } else if (e.k === 'vuelve') { if (yo) sonar.vuelve(); } else if (e.k === 'toque' && (yo || e.por.humano)) { sonar.choque(e.por.tipo); flota(e.x, 1.6, e.z, '-' + e.dano, yo); }
-    else if (e.k === 'vender') { (u.eq ? sonar.rival : () => sonar.vender(e.n))(); const m = document.querySelector(u.eq ? '.tk-marca.suya' : '.tk-marca.mia'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube'); flota(u.x, 2, u.z, '+' + e.v, u.eq === 1); }
+    else if (e.k === 'vender') { if (aqui) (u.eq ? sonar.rival : () => sonar.vender(e.n))(); const m = document.querySelector(u.eq ? '.tk-marca.suya' : '.tk-marca.mia'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube'); if (aqui) flota(u.x, 2, u.z, '+' + e.v + (yo && e.x ? ' ¡de otra región!' : ''), u.eq === 1); }
+    else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), u.carga.length ? 'Lo que traes vale doble en esta plaza' : 'Lo de aquí vale doble en otra región', null, 1700); $('tkGran').classList.add('chico'); } }
     else if (e.k === 'poder') { sonar.poder(u.tipo, yo ? 1 : 0.3 + cerca(u.x, u.z) * 0.35); if (yo) { gran(TIPOS[u.tipo].poder.toUpperCase(), TIPOS[u.tipo].eco, null, 2200); $('tkGran').classList.add('chico'); } else flota(u.x, 2.4, u.z, '⚡ ' + TIPOS[u.tipo].poder, u.eq === 1); }
     else if (e.k === 'cansado') { sonar.cansado(yo ? 1 : 0.25 + cerca(u.x, u.z) * 0.4); if (yo) gran('SIN ENERGÍA', 'Vuelves en 3 segundos', null, 2400); else flota(u.x, 1.8, u.z, 'SIN ENERGÍA', u.eq === 0); } }
 }
+/* Al entrar en un túnel: se tapa la pantalla con el color del destino y, a mitad del viaje, cambia la plaza */
+let vista = -1;
+const donde = () => { const m = MUNDOS[P ? P.vista : st.mundo], d = $('tkDonde'); d.textContent = m.nombre; d.style.setProperty('--c', m.color); d.hidden = !st.tipo; };
+function cambiarPlaza() { vista = P.vista; if (E3) { E3.mundo(vista); E3.llega(P.u[0]); } donde(); }
+function tapar(a) { const v = $('tkPaso'), n = v.cloneNode(true); n.style.setProperty('--c', MUNDOS[a].color); n.firstElementChild.textContent = MUNDOS[a].nombre; n.hidden = false; n.addEventListener('animationend', () => { n.hidden = true; }); v.replaceWith(n); }
 let refresco = 0;
 function cuadro(now) {
   musica(pausado || cerrada || terminado || !P ? 0 : st.fase === 'arena' && !presentando ? 1 : 0.4);
@@ -92,8 +98,8 @@ function cuadro(now) {
   if (P && !document.hidden) {
     if (!pausado && !cerrada && st.fase === 'arena') {
       if (presentando) { presentando.t -= dt; const s = Math.ceil(presentando.t - 0.4); if (s > 0 && presentando.n.textContent !== String(s)) { presentando.n.textContent = s; sonar.cuenta(); } if (presentando.t <= 0) { presentando = null; $('tkVersus').hidden = true; } }
-      else if (cuenta > 0) { espera -= dt; if (espera <= 0) { if (cuenta === 3) gran('¡AL MERCADO!', PR()[P.demanda].nombre + ' se vende al doble', PR()[P.demanda].id, 1600); cuenta--; espera = cuenta === 2 ? 1.1 : 0.45; (cuenta ? sonar.cuenta : sonar.salida)(); } }
-      else { acum += dt; let n = 0; while (acum >= PASO && n++ < 8 && !P.fin) { acum -= PASO; st.tiempoMs += PASO * 1000; P.paso(PASO, mando()); if (raton.baja) disparaRaton(); } if (n > 8) acum = 0; alfa = Math.min(1, acum / PASO); sucesos(); const s = Math.ceil(P.quedan); if (s !== cuadro.s) { cuadro.s = s; if (s <= 5 && s > 0) sonar.cuenta(); } if (P.fin) acabarRonda(); }
+      else if (cuenta > 0) { espera -= dt; if (espera <= 0) { if (cuenta === 3) gran('¡AL MERCADO!', PRODUCTOS[P.demanda].nombre + ' se vende al doble', PRODUCTOS[P.demanda].id, 1600); cuenta--; espera = cuenta === 2 ? 1.1 : 0.45; (cuenta ? sonar.cuenta : sonar.salida)(); } }
+      else { acum += dt; let n = 0; while (acum >= PASO && n++ < 8 && !P.fin) { acum -= PASO; st.tiempoMs += PASO * 1000; P.paso(PASO, mando()); if (raton.baja) disparaRaton(); } if (n > 8) acum = 0; alfa = Math.min(1, acum / PASO); if (P.vista !== vista) cambiarPlaza(); sucesos(); const s = Math.ceil(P.quedan); if (s !== cuadro.s) { cuadro.s = s; if (s <= 5 && s > 0) sonar.cuenta(); } if (P.fin) acabarRonda(); }
     } else if (!pausado && !cerrada && st.fase === 'entre') { quedaFin -= dt; if (quedaFin <= 0) { st.fase = 'pasa'; siguiente(); } }
     if (E3) { E3.render(P, now / 1000, pausado ? 0 : dt, { alfa, apunta: apunta() }); colocar(); }
     if (now - refresco > 90) { refresco = now; tablero(); }
@@ -108,6 +114,7 @@ function mando() { let x = pal.x, z = pal.z; if (teclas.has('a') || teclas.has('
 function soltarTodo() { teclas.clear(); pal.x = pal.z = 0; pal.id = tira.id = null; tira.lejos = raton.baja = false; document.querySelectorAll('.tk-palanca i,.tk-boton.tirar i').forEach(i => { i.style.transform = ''; }); }
 const haciaRaton = () => { const q = E3 && E3.enSuelo(raton.x, raton.y); return q && { x: q.x - P.u[0].x, z: q.z - P.u[0].z }; };
 function apunta() { if (!enArena()) return null; if (tira.lejos) return { x: tira.x, z: tira.z, fuerte: true, fijo: true }; if (!raton.hay) return null; const h = haciaRaton(); return h && Math.hypot(h.x, h.z) > 0.2 ? { ...h, fuerte: raton.baja } : null; }
+const soltarRaton = () => { raton.baja = false; };
 function disparaRaton() { const h = haciaRaton(); if (h) P.lanzar(h.x, h.z, Math.hypot(h.x, h.z)); }
 addEventListener('keydown', e => { if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName || '') || e.metaKey || e.ctrlKey || e.altKey) return; const k = e.key.toLowerCase();
   if (k === 'p' && st.fase === 'arena' && !e.repeat) return pausar(); if (!enArena()) return; if (/^(arrow|[wasd]$)/.test(k)) { teclas.add(k); e.preventDefault(); } else if (e.code === 'Space') { e.preventDefault(); P.lanzarSolo(); } else if ((k === 'e' || k === 'q') && !e.repeat) usarPoder(); });
@@ -133,22 +140,23 @@ function colocar() { P.u.forEach((u, i) => { const o = N3[i], ve = !u.fuera && P
 function tablero(todo) {
   const m = P ? P.marcador : st.marcador; $('tkP0').textContent = m[0]; $('tkP1').textContent = m[1]; const s = P ? Math.ceil(P.quedan) : SEG; $('tkReloj').textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); $('tkReloj').classList.toggle('poco', st.fase === 'arena' && s <= 5);
   const c = P ? P.u[0].cargas : st.cargas; $('tkPoder').classList.toggle('listo', c > 0); $('tkPoderC').textContent = c || '';
-  if (todo) { $('tkPreg').textContent = 'Pregunta ' + Math.min(N, Math.max(1, st.fase === 'pregunta' ? respondidas.size + 1 : respondidas.size)) + ' de ' + N; const d = PR()[st.demanda]; $('tkDem').replaceChildren(foto(FOTOS[d.id] || ''), d.nombre + ' ×2'); $('tkDem').hidden = !respondidas.size; if (st.tipo) { $('tkIco0').src = FOTOS[st.tipo] || ''; $('tkPoderN').textContent = TIPOS[st.tipo].poder.toUpperCase(); } $('tkIco1').hidden = true; $('tkIco0').hidden = !st.tipo; }
+  if (todo) { $('tkPreg').textContent = 'Pregunta ' + Math.min(N, Math.max(1, st.fase === 'pregunta' ? respondidas.size + 1 : respondidas.size)) + ' de ' + N; const d = PR()[st.demanda]; $('tkDem').replaceChildren(foto(FOTOS[d.id] || ''), d.nombre + ' ×2'); $('tkDem').hidden = !respondidas.size; donde(); if (st.tipo) { $('tkIco0').src = FOTOS[st.tipo] || ''; $('tkPoderN').textContent = TIPOS[st.tipo].poder.toUpperCase(); } $('tkIco1').hidden = true; $('tkIco0').hidden = !st.tipo; }
 }
 
 /* ══════════ Cierre por hora o por plazo, y final ══════════ */
-function cerrarPartida() { if (mapa.abierto) mapa.cerrar(); if (terminado || cerrada) return; capa.hidden = true; $('tkVersus').hidden = true; if (respondidas.size >= N) { if (P && st.fase === 'arena') { st.marcador = P.marcador.slice(); st.ventas += P.propias; st.cansados += P.cansados; } finalizar(); return; } vel.interrumpir(); guardar(); cerrada = true; sesion.tarea ? avisoPlazo(respondidas.size, N) : avisoTiempo(respondidas.size, N); }
+function cerrarPartida() { if (mapa.abierto) mapa.cerrar(); if (terminado || cerrada) return; capa.hidden = true; $('tkVersus').hidden = true; if (respondidas.size >= N) { if (P && st.fase === 'arena') { st.marcador = P.marcador.slice(); st.ventas += P.propias; st.fuera = (st.fuera || 0) + P.fuera; st.cansados += P.cansados; } finalizar(); return; } vel.interrumpir(); guardar(); cerrada = true; sesion.tarea ? avisoPlazo(respondidas.size, N) : avisoTiempo(respondidas.size, N); }
 sesion.alCerrarse(cerrarPartida);
 async function finalizar() {
   if (terminado) return; st.fase = 'fin'; guardar(); terminado = true; musica(0); const [a, b] = st.marcador, sg = Math.round(st.tiempoMs / 1000), tiempo = Math.floor(sg / 60) + ':' + String(sg % 60).padStart(2, '0');
   const res = await sesion.terminar({ metricas: { ...vel.metrica(), ventas: st.ventas, cansados: st.cansados, timeMs: Math.round(st.tiempoMs) } });
   $('juego').hidden = true; document.body.classList.add('en-final');
   sesion.mostrarResumen($('final'), res, { titulo: a > b ? '¡GANÓ TU EQUIPO!' : a < b ? 'GANARON LOS RIVALES' : '¡EMPATE EN LA PLAZA!', subtitulo: 'Tu equipo vendió ' + a + ' y los rivales, ' + b + '.', datos: [[a + ' a ' + b, 'Marcador'], [st.ventas, 'Tus ventas'], vel.activa ? [vel.texto(), 'Tiempo de respuesta'] : [tiempo, 'Tiempo en la plaza']],
-    extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Comerciante', TIPOS[st.tipo].nombre], ['Tus ventas', st.ventas], ['Rivales sin energía', st.cansados], ['Tiempo en la plaza', tiempo]] });
+    extras: [...(vel.activa ? [['Tiempo de respuesta (aciertos)', vel.texto()]] : []), ['Comerciante', TIPOS[st.tipo].nombre], ['Tus ventas', st.ventas], ['Vendidos en otra región', st.fuera || 0], ['Rivales sin energía', st.cansados], ['Tiempo en la plaza', tiempo]] });
 }
 
 /* ══════════ Arranque: al recargar en mitad de una ronda, esa ronda empieza de nuevo ══════════ */
 tablero(true); if (st.tipo && st.fase !== 'pregunta') preparar();
 if (!st.tipo) elegir(); else if (st.fase === 'arena' || st.fase === 'listo') empezarRonda(); else siguiente();
+if (E3) { const sigue = () => { if (terminado || (st.fase === 'arena' && !presentando) || !capa.childElementCount) return void setTimeout(sigue, 900); if (E3.calentar()) setTimeout(sigue, 500); else E3.conEfk(() => terminado || st.fase !== 'arena'); }; setTimeout(sigue, 1200); }   /* prepara las otras plazas fuera de la partida */
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
 window.__tk = { st, sesion, respondidas, E3, get P() { return P; }, get cuenta() { return presentando ? 9 : cuenta; }, get terminado() { return terminado; } };   /* solo para pruebas */
