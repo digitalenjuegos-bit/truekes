@@ -9,6 +9,7 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 import { repartir } from '../juego/equipos.js';
+import { plan, inicioFinal } from '../juego/tienda.js';
 const PERSONAJES = ['kora', 'tasa', 'arancel', 'infla', 'lia', 'oferto', 'nilo', 'mona', 'chispa', 'eco'];
 export const JUEGO = {
   id: 'truekes',                        /* minúsculas y guiones; nunca cambiarlo con notas guardadas */
@@ -22,7 +23,15 @@ export const JUEGO = {
   /* Sala en línea (base/sala.js): puntos = lo que vendió cada estudiante. La partida dura lo mismo para todos y termina con el reloj en cero */
   sala: { orden: 'puntos', reloj: 'si', adelanto: 7000, rotulo: 'Vas', valor: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'), detalle: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'),
     equipos: repartir,   /* equipos de tres: juntan a los estudiantes y el juego completa los lugares libres */
-    regla: 'La pregunta y la batalla salen a la vez para todos. Juegan en equipos de tres; los lugares libres los ocupan personajes del juego. Gana quien suma más puntos vendiendo antes de que el reloj llegue a cero. Lo que vendes fuera de su región vale doble. Cerca de los 3 minutos abre la tienda de ítems, 20 segundos para todos. La nota sale solo de los aciertos.',
+    regla: 'La pregunta y la batalla salen a la vez para todos. Juegan en equipos de tres; los lugares libres los ocupan personajes del juego. Cada estudiante cumple cuatro misiones, una por región, y al final los equipos se enfrentan en una batalla: gana el que conserva vida. El podio se ordena por puntos. Lo que vendes fuera de su región vale doble. Cerca de los 3 minutos abre la tienda de ítems, 20 segundos para todos. La nota sale solo de los aciertos.',
+    /* Al abrir la sala: minutos de la partida y tope de la batalla final, que empieza 3 minutos antes del final previsto (2 en partidas cortas) */
+    tiempos: { campos: [
+      { clave: 'min', etiqueta: '3 · Duración de la partida', opciones: [8, 10, 12, 15, 18, 20, 25, 30].map(m => [m, m + ' minutos']), defecto: 15 },
+      { clave: 'tope', etiqueta: '4 · Si la batalla final no se decide', opciones: [[0, 'Termina a la hora prevista'], [1, 'Hasta 1 minuto más'], [2, 'Hasta 2 minutos más'], [3, 'Hasta 3 minutos más'], [5, 'Hasta 5 minutos más']], defecto: 1 }],
+      calcular(v, a, preguntas) {
+        const final = (v.min < 10 ? 120 : 180) + v.tope * 60, dura = (v.min + v.tope) * 60, p = plan(dura, preguntas, Number(a.lectura) || 15, a.tienda !== 'no', Number(a.batalla) || 60, final), s = Math.round(p.c - p.lee), quedan = Math.max(0, preguntas - p.n), i = Math.round(inicioFinal(p) / 60);
+        return { dura, final, texto: 'La batalla final empieza en el minuto ' + i + ' y la partida se cierra, como máximo, en el minuto ' + (v.min + v.tope) + '. Con ' + preguntas + ' preguntas hay unos ' + s + ' segundos de batalla entre una y otra.' + (quedan ? ' No caben todas: ' + (quedan === 1 ? 'la última se responde' : 'las últimas ' + quedan + ' se responden') + ' al terminar, sin prisa.' : '') + (s < 45 ? ' Para más tiempo entre preguntas, usa menos preguntas o más minutos.' : '') };
+      } },
     /* Cada pregunta es un turno: leer y responder, y luego batalla (1 minuto si el docente no lo cambia). Al menos 40 s por turno */
     duracion: (ajustes, preguntas) => { const a = ajustes || {}, min = Number(a.reloj); return min ? Math.max(min * 60, preguntas * 40) : Math.max(240, Math.min(1800, preguntas * ((Number(a.lectura) || 15) + (Number(a.batalla) || 60)) + (a.tienda === 'no' ? 0 : 20))); },
     /* Cada estudiante manda en dx el turno que ya respondió (desde 1) y en dy en qué segundo. Si respondieron todos, la batalla
@@ -36,7 +45,7 @@ export const JUEGO = {
   ],
   ajustesExtra: [
     { clave: 'velocidad', etiqueta: 'Velocidad de respuesta en el ranking (no afecta la nota)', opciones: [['60', 'Cuenta, máximo 60 s por pregunta'], ['90', 'Cuenta, máximo 90 s por pregunta'], ['120', 'Cuenta, máximo 2 min por pregunta'], ['180', 'Cuenta, máximo 3 min por pregunta'], ['no', 'No cuenta']], defecto: '90' },
-    { clave: 'reloj', etiqueta: 'Duración de la partida (el juego termina con el reloj en cero; las preguntas que falten se responden al final)', opciones: [['auto', 'Automática: según las preguntas y el tiempo de batalla, hasta 30 minutos'], ['5', '5 minutos'], ['8', '8 minutos'], ['10', '10 minutos'], ['12', '12 minutos'], ['15', '15 minutos'], ['20', '20 minutos']], defecto: 'auto' },
+    { clave: 'reloj', etiqueta: 'Duración en tareas y fuera de la sala; en la sala se elige al abrirla (el juego termina con el reloj en cero; las preguntas que falten se responden al final)', opciones: [['auto', 'Automática: según las preguntas y el tiempo de batalla, hasta 30 minutos'], ['5', '5 minutos'], ['8', '8 minutos'], ['10', '10 minutos'], ['12', '12 minutos'], ['15', '15 minutos'], ['20', '20 minutos']], defecto: 'auto' },
     { clave: 'lectura', etiqueta: 'En la sala: tiempo máximo por pregunta, desde que aparece hasta que empieza la batalla (si todos responden antes, empieza 10 s después de la última respuesta). La que no se alcance a responder queda para el final', opciones: [['15', '15 segundos'], ['20', '20 segundos'], ['25', '25 segundos'], ['35', '35 segundos']], defecto: '15' },
     { clave: 'batalla', etiqueta: 'En la sala: tiempo de batalla entre una pregunta y la siguiente (con la duración automática; si son muchas preguntas o fijas los minutos, puede ser menos)', opciones: [['25', '25 segundos: preguntas muy seguidas'], ['45', '45 segundos'], ['60', '1 minuto'], ['90', '1 minuto y medio']], defecto: '60' },
     { clave: 'tienda', etiqueta: 'En la sala: tienda de ítems a los 3 minutos (pausa de 20 s para todos; no afecta la nota)', opciones: [['si', 'Sí'], ['no', 'No']], defecto: 'si' },

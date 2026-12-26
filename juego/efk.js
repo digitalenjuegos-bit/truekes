@@ -5,7 +5,7 @@ export const CON_EFK = ['kora', 'tasa', 'chispa', 'arancel', 'infla', 'lia', 'of
 const guion = src => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('no llegó ' + src)); document.head.append(s); });
 /* el saco de Oferto vuela en arco */
 const altura = q => 0.78 + (q.T.globo ? Math.sin(Math.max(0, Math.min(1, 1 - q.queda / q.total)) * Math.PI) * 2.2 : 0);
-const ITEM = ['burbuja', 'choque', 'dron', 'cosecha', 'seguro', 'turbo'].map(k => 'item_' + k).concat(['abre', 'halo', 'fuerte', 'compra', 'polvo'].map(k => 'tienda_' + k));
+const ITEM = ['burbuja', 'choque', 'dron', 'cosecha', 'seguro', 'turbo'].map(k => 'item_' + k).concat(['abre', 'halo', 'fuerte', 'compra', 'polvo'].map(k => 'tienda_' + k), ['boom', 'gigante', 'fuego', 'viento'].map(k => 'cine_' + k));
 export async function crearEfk(renderer, camera, quieto = () => true) {
   try {
     if (!window.effekseer) await guion(AQUI + 'effekseer.min.js'); const E = window.effekseer;

@@ -126,7 +126,32 @@ html, body, button { touch-action: manipulation; }
 /* Anillo del lanzamiento cargado */
 #tkCarga { position: absolute; left: 0; top: 0; width: 84px; height: 84px; border-radius: 50%; pointer-events: none; background: conic-gradient(#ffd23c var(--c, 0deg), rgba(20,30,60,.35) 0); -webkit-mask: radial-gradient(closest-side, transparent 80%, #000 82%); mask: radial-gradient(closest-side, transparent 80%, #000 82%); } #tkCarga[hidden] { display: none; } #tkCarga.lista { background: #ff6b2c; animation: tk-lista .5s infinite alternate; } @keyframes tk-lista { to { filter: brightness(1.5); } }
 
-/* Gran Mercado final */
-.gran-mercado .tk-mis span:not(#tkCol):not(.ya) { opacity: .4; } .gran-mercado #tkArenita { filter: drop-shadow(0 0 8px #ffd23c); } @media (max-width: 700px) { .gran-mercado #tkGran { font-size: 26px; } }
+/* Batalla final */
+.batalla-final #tkArenita { filter: drop-shadow(0 0 8px #ff7a3c); }
 /* Con la ficha de la sala a la vista, las misiones van debajo */
 body:has(.sala-chip) .tk-mis { top: 166px; } @media (max-width: 900px) { body:has(.sala-chip) .tk-mis { top: 92px; } }
+
+/* Puesto que crece y racha de aciertos */
+.tk-mis #tkCrece { --c: #12b5a6; display: grid; gap: 3px; min-width: 104px; } .tk-mis #tkCrece i, .tk-avance i { display: block; height: 7px; border-radius: 5px; background: linear-gradient(90deg, #ffd23c var(--k, 0%), rgba(255,255,255,.28) var(--k, 0%)); }
+.tk-mis #tkRacha { --c: #ffd23c; background: #e2561c; } .tk-mis #tkRacha[hidden] { display: none; } .tk-mis #tkRacha[data-r="4"] { background: #c2260f; animation: tkRacha .8s ease-in-out infinite alternate; } @keyframes tkRacha { to { box-shadow: 0 0 12px #ffb52e; } }
+.tk-avance { display: grid; gap: 6px; margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: #eaf7f5; color: #17324d; font-weight: 800; font-size: 15px; } .tk-avance i { height: 11px; background: linear-gradient(90deg, #12b5a6 var(--k, 0%), #c6dfdc var(--k, 0%)); } .tk-avance.sube { background: #fff1c4; } .tk-avance b { color: #b23c08; } .tk-avance b.no { color: #5b6577; font-weight: 700; }
+@media (max-width: 700px), (max-height: 460px) { .tk-mis #tkCrece { min-width: 84px; } .tk-avance { font-size: 13px; padding: 7px 10px; } }
+@media (prefers-reduced-motion: reduce) { .tk-mis #tkRacha { animation: none !important; } }
+
+/* ══════════ Lista de misiones y vida de los equipos ══════════ */
+.tk-mis strong { font-size: 11px; letter-spacing: 1px; color: #fff; background: var(--noche); padding: 3px 9px; border-radius: 8px; margin-top: 3px; }
+.tk-mis .mision { display: grid; gap: 1px; } .tk-mis .mision b { font-weight: 800; } .tk-mis .mision small { display: none; } .tk-mis .mision.aqui { background: rgba(20,30,60,.92); box-shadow: 0 0 0 2px var(--c); }
+.tk-mis .mision.aqui small { display: grid; gap: 1px; font-size: 11px; font-weight: 700; } .tk-mis .mision i { font-style: normal; } .tk-mis .mision i.ok { color: #9dffb8; } .tk-mis .final em { font-style: normal; font-size: 11px; color: #ffe08a; }
+.tk-vida { position: absolute; top: 76px; left: 50%; transform: translateX(-50%); width: min(560px, 56vw); display: grid; grid-template-columns: 1fr 1fr; gap: 14px; z-index: 3; } .tk-vida[hidden] { display: none; }
+.tk-vida p { margin: 0 0 2px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px #14233d, 0 0 6px #14233d; } .tk-vida em { font-style: normal; }
+.tk-vida i { display: block; height: 16px; border: 2px solid #fff; border-radius: 9px; box-shadow: 0 3px 0 rgba(20,30,60,.35); background: linear-gradient(var(--dir), var(--b) var(--v,100%), #26345e var(--v,100%)); } .tk-vida .mia { --dir: 270deg; --b: #19c7b2; } .tk-vida .suya { --dir: 90deg; --b: #ff5a48; } .tk-vida .suya p { flex-direction: row-reverse; } .tk-vida .poca i { animation: tk-sube .6s infinite; }
+.batalla-final .tk-centro { visibility: hidden; } .batalla-final .tk-mis .mision:not(.final), .batalla-final .tk-mis strong, .batalla-final #tkCol { display: none; }
+#juego:has(#tkCapa:not([hidden])) .tk-vida { visibility: hidden; }
+@media (max-width: 700px), (max-height: 460px) { .tk-mis strong { font-size: 9px; padding: 2px 6px; } .tk-mis .mision.aqui small, .tk-mis .final em { font-size: 9px; } .tk-vida { top: 54px; gap: 8px; width: 62vw; } .tk-vida i { height: 11px; } .tk-vida p { font-size: 10px; } }
+@media (max-width: 620px) and (orientation: portrait) { .tk-vida { width: 92vw; top: 56px; } body.batalla-final .tk-mis { top: 104px; } }
+@media (prefers-reduced-motion: reduce) { .tk-vida .poca i { animation: none; } }
+@media (max-width: 620px) and (orientation: portrait) { .batalla-final .sala-chip { display: none; } }
+
+/* ══════════ Escenas de cine ══════════ */
+.en-cine #juego > *:not(#tkGran):not(#tkSaltar):not(#tkCapa), .en-cine .sala-chip { visibility: hidden !important; } .en-cine #tkNombres, .en-cine #tkFlota { display: none; } .en-cine #juego::before, .en-cine #juego::after { content: ''; position: fixed; left: 0; right: 0; height: 8vh; background: #0d1330; z-index: 4; animation: tk-banda .4s ease-out; } .en-cine #juego::before { top: 0; } .en-cine #juego::after { bottom: 0; } @keyframes tk-banda { from { height: 0; } }
+#tkSaltar { position: fixed; right: 14px; bottom: calc(8vh + 10px); z-index: 6; } #tkSaltar[hidden] { display: none; } .en-cine #tkGran { z-index: 5; }

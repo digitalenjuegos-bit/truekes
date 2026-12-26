@@ -25,10 +25,12 @@
   <ol>
     <li><b>Mira el reloj de arena:</b> la partida termina cuando llega a cero. Si te faltan preguntas, las respondes después, sin prisa. En la sala con tu curso, si sobra tiempo salen <b>preguntas adicionales</b>: dan poder y puntos, pero no cambian tu nota.</li>
     <li><b>Responde la pregunta.</b> Si aciertas, cargas tu poder. Si fallas, un rival carga el suyo.</li>
+    <li><b>Haz crecer tu puesto:</b> empiezas con una carreta y llegas a quiosco, tienda y gran almacén. Crece sobre todo con tus aciertos y un poco con lo que vendes. Cada puesto trae una mejora.</li>
+    <li><b>Mantén la racha:</b> desde el segundo acierto seguido ganas de 1 a 3 puntos más, que también son monedas. Si fallas, la racha empieza de nuevo, pero conservas lo ganado.</li>
     <li><b>Recoge productos</b> en el centro de la plaza, hasta tres, y <b>véndelos en tu puesto</b>, abajo.</li>
     <li><b>El mercado tiene cuatro regiones:</b> Costa, Sierra, Amazonía y Galápagos. Cada una tiene su plaza y sus productos.</li>
     <li><b>Viaja por los túneles:</b> la <b>Costa es tu base</b>. Desde ahí, detente un momento sobre un túnel y sales en la región de su letrero. En cada región hay un solo túnel, que te devuelve a la base. Lo que vendes <b>fuera de su región vale doble</b>.</li>
-    <li><b>Cumple la misión de cada región.</b> Al terminarla vuelves solo a la base y queda marcada con ✓, para que elijas la siguiente. En la <b>Costa</b> y <b>Galápagos</b>, quédate en el círculo del centro con más gente que los rivales. En la <b>Sierra</b>, sube productos al tren cuando se detiene y cobra 3 puntos por cada uno en la estación a la que llega; apártate de la vía. En la <b>Amazonía</b>, lleva canela, yuca y guayusa a la olla: a los 4 segundos sale una medicina junto a la olla. Pasa por encima para cogerla (si llevas menos de 3 productos) y véndela en tu puesto por 9 puntos. El río te arrastra; cruza por los puentes.</li>
+    <li><b>Cumple la misión de cada región.</b> Son cuatro y tu lista, a la izquierda, muestra cuánto te falta de cada una. Al terminarla queda marcada con ✓, no se repite y vuelves a la base para elegir otra. En la <b>Costa</b> gana dos veces el barco de carga y vende 6 productos; en <b>Galápagos</b> trae dos vuelos de turistas y vende 6 productos: para el barco y los vuelos, quédate en el círculo del centro con más gente que los rivales. En la <b>Sierra</b>, cobra dos pagos del tren: sube productos al tren cuando se detiene y cobra 3 puntos por cada uno en la estación a la que llega; apártate de la vía. En la <b>Amazonía</b>, tu equipo vende tres medicinas: lleva canela, yuca y guayusa a la olla: a los 4 segundos sale una medicina junto a la olla. Pasa por encima para cogerla (si llevas menos de 3 productos) y véndela en tu puesto por 9 puntos. El río te arrastra; cruza por los puentes.</li>
     <li><b>Mira la demanda:</b> en cada ronda un producto se vende al doble.</li>
     <li><b>Lanza paquetes</b> a los rivales. Si uno se queda sin energía, suelta lo que lleva y vuelve a su puesto.</li>
     <li><b>Escóndete entre las plantas:</b> ahí no te ven mientras no lances.</li>
@@ -42,7 +44,7 @@
     <tr><td>Lanzamiento cargado (gasta 2)</td><td>Mantén Espacio o el clic 3 segundos y suelta</td><td>Mantén el botón rojo 3 segundos y suelta</td></tr>
     <tr><td>Usar tu poder</td><td>E</td><td>Botón amarillo</td></tr>
     <tr><td>Usar tus ítems</td><td>1 y 2</td><td>Botones sobre el rojo</td></tr></table>
-  <p><b>Cómo termina:</b> la última ronda es el <b>Gran Mercado final</b>. Se cierran los túneles, todos juegan en la Costa, los rivales son más fuertes y todo se vende al doble. Gana el equipo con más puntos cuando el reloj llega a cero. Si antes cumpliste las tres misiones, llegas con 5 puntos más.</p>
+  <p><b>Cómo termina:</b> la última ronda es la <b>batalla final</b>. Cada equipo tiene una sola barra de vida para los tres, y todos pueden moverse por las cuatro regiones. Gana el equipo que deja sin vida al otro; si se acaba el tiempo, el que conserva más. Ganarla da 10 puntos para el ranking, y cumplir antes las cuatro misiones, 5.</p>
   <p>Al llegar a 30 objetos recogidos entre los cuatro mundos, ganas 1 punto adicional para el ranking.</p>
   <p>Tu nota sale solo de tus aciertos. Las ventas sirven para el ranking.</p>
   <div class="ev-row"><button class="ev-btn azul" id="tkComoCerrar" type="button">ENTENDIDO</button></div>
@@ -54,6 +56,7 @@
   <div id="tkCoge" aria-hidden="true" hidden></div>
   <div id="tkNombres" aria-hidden="true"></div>
   <div class="tk-marca mia"><img id="tkIco0" alt=""><b id="tkP0">0</b><small>TU EQUIPO</small></div>
+  <div class="tk-vida" id="tkVida" hidden><div class="mia"><p><b>TU EQUIPO</b><em></em></p><i></i></div><div class="suya"><p><b>RIVALES</b><em></em></p><i></i></div></div>
   <div class="tk-mis" id="tkMis" aria-label="Misiones cumplidas"></div>
   <div class="tk-arenita" id="tkArenita"></div>
   <div class="tk-centro"><span id="tkDem"></span><em id="tkDonde" hidden></em></div>
@@ -62,6 +65,7 @@
   <div class="tk-gran" id="tkGran" aria-live="polite"></div>
   <div class="tk-flota" id="tkFlota" aria-hidden="true"></div>
   <div class="tk-versus" id="tkVersus" hidden></div>
+  <button class="ev-btn gris xs" id="tkSaltar" type="button" hidden>SALTAR ▸</button>
   <div class="tk-palanca" id="tkMover"><i></i></div>
   <div class="tk-boton tirar" id="tkTirar"><i></i><span>LANZAR</span></div>
   <div class="tk-items" id="tkItems"></div>

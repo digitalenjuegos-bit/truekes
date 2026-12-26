@@ -34,7 +34,7 @@ export function crearCelebracion({ figura = () => null } = {}) {
     anillos.push({ x, y, r: 90 + 60 * f, c: color, t: -espera, vida: 0.6 });
     for (let k = 0; k < n; k++) { const a = Math.random() * 6.283, v = (130 + Math.random() * 420) * f, luz = k % 5 < 2; ps.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 170 * f, g: luz ? 180 : 620, t: -espera, vida: 0.7 + Math.random() * 0.8, s: luz ? 3 + Math.random() * 4 : 4 + Math.random() * 5, c: luz ? (k % 2 ? '#fff2b0' : color) : CONFETI[k % 6], luz, a, w: (Math.random() - 0.5) * 14 }); }
   }
-  function acertar(boton, tarjeta) { racha++; limpiar(); queueMicrotask(() => festejar(boton, tarjeta)); return racha; }   /* se mide cuando la tarjeta ya creció con la explicación */
+  function acertar(boton, tarjeta, n) { racha = n || racha + 1; limpiar(); queueMicrotask(() => festejar(boton, tarjeta)); return racha; }   /* se mide cuando la tarjeta ya creció con la explicación */
   function festejar(boton, tarjeta) {
     const g = Math.min(5, racha), c = COLOR[g], b = boton.getBoundingClientRect(), t = tarjeta.getBoundingClientRect(), y = Math.max(20, Math.min(innerHeight - 20, b.top + b.height / 2));
     boton.classList.add('cel-bien'); estallido(b.left + b.width / 2, y, 34 + g * 16, 0.75 + g * 0.09, c);

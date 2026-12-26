@@ -58,6 +58,11 @@ const golpe = () => { tono(190, 0.14, { tipo: 'triangle', vol: 0.18, fin: 70 });
 /* a: qué tan cerca suena (0 a 1) */
 const con = (a, f) => { nivel = a; try { f(); } finally { nivel = 1; } };
 export const sonar = {
+  /* Escenas: motores, explosiones y despegue */
+  heli() { for (let i = 0; i < 58; i++) { const a = i * 0.095, k = Math.min(1, a / 1.4, (5.6 - a) / 1.6); ruido(0.07, { vol: 0.15 * k, f: 210, q: 0.9, a }); tono(82, 0.06, { vol: 0.1 * k, fin: 58, a }); } },
+  boom(f = 1) { ruido(0.9, { vol: 0.3 * Math.min(1.3, f), f: 900, fin: 90, filtro: 'lowpass' }); tono(110, 0.55, { vol: 0.28, fin: 34 }); },
+  gigante() { ruido(2.6, { vol: 0.42, f: 1500, fin: 60, filtro: 'lowpass' }); tono(90, 1.6, { vol: 0.34, fin: 26 }); ruido(1.6, { vol: 0.14, f: 300, a: 0.5, sube: 0.2 }); },
+  avion() { tono(70, 5.2, { tipo: 'sawtooth', vol: 0.05, fin: 190, a: 0.6, sube: 1.2, vib: 21 }); ruido(5.4, { vol: 0.08, f: 260, fin: 900, q: 0.8, a: 0.6, sube: 1.6 }); serie([392, 523, 659, 784, 1047], 0.13, 0.5, { tipo: 'triangle', vol: 0.12, a: 6.6 }); },
   lanzar(tipo, a = 1) { con(a * 1.9, LANZA[tipo] || LANZA.kora); }, poder(tipo, a = 1) { con(a, PODER[tipo] || PODER.kora); }, choque(tipo, a = 1) { con(a * 1.7, GOLPE[tipo] || golpe); },
   cae(tipo, a = 1) { if (tipo === 'infla' || tipo === 'oferto') con(a, GOLPE[tipo]); else if (tipo === 'chispa') con(a * 0.6, () => metal(700, 0.12, 0.07)); },
   paso(a = 1) { con(a, () => { ruido(0.09, { vol: 0.26, f: 420 + Math.random() * 160, q: 0.8 }); }); },

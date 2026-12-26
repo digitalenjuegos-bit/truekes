@@ -32,6 +32,12 @@ export const trenPara = r => r.t >= TREN.llega + TREN.entra && r.t < TREN.llega 
 export const TALLER = { r: 2.5, seg: 4, vale: 9 }, MEDICINA = 12, RIO = { z: 3.4, m: 0.95, v: 1.5, puentes: [-3, 8] };
 export const enRio = (x, z) => { const s = z > 0 ? 1 : -1; return Math.abs(z * s - RIO.z) < RIO.m && !RIO.puentes.some(q => Math.abs(x * s - q) < 0.95) ? s : 0; };
 /* Los doce productos con un número propio: así conservan su origen al viajar por los túneles */
+/* Misiones: cada una tiene dos pasos y se cumple una sola vez por partida. [clave del suceso, cuántos, texto] */
+export const MISIONES = [
+  [['barco', 2, 'Gana el barco de carga'], ['vende', 6, 'Vende productos aquí']],
+  [['sube', 6, 'Sube productos al tren'], ['cobra', 2, 'Cobra en la estación']],
+  [['aporta', 6, 'Lleva ingredientes a la olla'], ['medicina', 3, 'Vende medicinas']],
+  [['vuelo', 2, 'Trae vuelos de turistas'], ['vende', 6, 'Vende productos aquí']]];
 export const PRODUCTOS = MUNDOS.flatMap((m, w) => m.productos.map(q => ({ ...q, w }))), origen = k => Math.floor(k / 3); PRODUCTOS[MEDICINA] = { id: 'medicina', nombre: 'Medicina', w: 2 };
 /* Las preguntas se reparten en partes parejas entre los mundos; con menos de cuatro preguntas hay menos mundos */
 export const cuantos = n => Math.max(1, Math.min(MUNDOS.length, n));
