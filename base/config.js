@@ -23,8 +23,11 @@ export const JUEGO = {
   sala: { orden: 'puntos', reloj: 'si', adelanto: 7000, rotulo: 'Vas', valor: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'), detalle: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'),
     equipos: repartir,   /* equipos de tres: juntan a los estudiantes y el juego completa los lugares libres */
     regla: 'La pregunta y la batalla salen a la vez para todos. Juegan en equipos de tres; los lugares libres los ocupan personajes del juego. Gana quien suma más puntos vendiendo antes de que el reloj llegue a cero. Lo que vendes fuera de su región vale doble. Cerca de los 3 minutos abre la tienda de ítems, 20 segundos para todos. La nota sale solo de los aciertos.',
-    /* Cada pregunta es un turno: leer y responder, y luego batalla. Al menos 40 s por turno */
-    duracion: (ajustes, preguntas) => { const a = ajustes || {}, min = Number(a.reloj); return min ? Math.max(min * 60, preguntas * 40) : Math.max(240, Math.min(1800, preguntas * ((Number(a.lectura) || 35) + 25) + (a.tienda === 'no' ? 0 : 20))); },
+    /* Cada pregunta es un turno: leer y responder, y luego batalla (1 minuto si el docente no lo cambia). Al menos 40 s por turno */
+    duracion: (ajustes, preguntas) => { const a = ajustes || {}, min = Number(a.reloj); return min ? Math.max(min * 60, preguntas * 40) : Math.max(240, Math.min(1800, preguntas * ((Number(a.lectura) || 35) + (Number(a.batalla) || 60)) + (a.tienda === 'no' ? 0 : 20))); },
+    /* Cada estudiante manda en dx el turno que ya respondió (desde 1) y en dy en qué segundo. Si respondieron todos, la batalla
+       empieza 10 s después de la última respuesta: tiempo para leer la explicación. Mínimo 5 s para que el aviso llegue a todos */
+    listos: (js, s) => { const k = js.length ? js[0].dx : 0; return k > 0 && js.every(j => j.dx === k) ? k + '|' + Math.max(Math.max(...js.map(j => j.dy)) + 10, s + 5).toFixed(1) : ''; },
     podio: { dir: 'juego/podio/', figuras: PERSONAJES.concat(...[1, 2, 3, 4, 5].map(c => PERSONAJES.map(p => p + '-' + c))),   /* «kora-2»: Kora con otro color */
       nombres: { kora: 'Kora', tasa: 'Tasa', arancel: 'Don Arancel', infla: 'Infla', lia: 'Lía Demanda', oferto: 'Oferto', nilo: 'Nilo Ahorro', mona: 'Mona Polio', chispa: 'Chispa', eco: 'Eco' } } },
   metricas: [
@@ -33,8 +36,9 @@ export const JUEGO = {
   ],
   ajustesExtra: [
     { clave: 'velocidad', etiqueta: 'Velocidad de respuesta en el ranking (no afecta la nota)', opciones: [['60', 'Cuenta, máximo 60 s por pregunta'], ['90', 'Cuenta, máximo 90 s por pregunta'], ['120', 'Cuenta, máximo 2 min por pregunta'], ['180', 'Cuenta, máximo 3 min por pregunta'], ['no', 'No cuenta']], defecto: '90' },
-    { clave: 'reloj', etiqueta: 'Duración de la partida (el juego termina con el reloj en cero; las preguntas que falten se responden al final)', opciones: [['auto', 'Automática: tiempo de lectura más 25 s de batalla por pregunta'], ['5', '5 minutos'], ['8', '8 minutos'], ['10', '10 minutos'], ['12', '12 minutos'], ['15', '15 minutos'], ['20', '20 minutos']], defecto: 'auto' },
-    { clave: 'lectura', etiqueta: 'En la sala: tiempo para leer y responder cada pregunta (sale a la vez para todos)', opciones: [['25', '25 segundos'], ['35', '35 segundos'], ['45', '45 segundos'], ['60', '60 segundos']], defecto: '35' },
+    { clave: 'reloj', etiqueta: 'Duración de la partida (el juego termina con el reloj en cero; las preguntas que falten se responden al final)', opciones: [['auto', 'Automática: según las preguntas y el tiempo de batalla, hasta 30 minutos'], ['5', '5 minutos'], ['8', '8 minutos'], ['10', '10 minutos'], ['12', '12 minutos'], ['15', '15 minutos'], ['20', '20 minutos']], defecto: 'auto' },
+    { clave: 'lectura', etiqueta: 'En la sala: tiempo máximo para leer y responder cada pregunta (si todos responden antes, la batalla empieza 10 s después)', opciones: [['25', '25 segundos'], ['35', '35 segundos'], ['45', '45 segundos'], ['60', '60 segundos']], defecto: '35' },
+    { clave: 'batalla', etiqueta: 'En la sala: tiempo de batalla entre una pregunta y la siguiente (con la duración automática; si son muchas preguntas o fijas los minutos, puede ser menos)', opciones: [['25', '25 segundos: preguntas muy seguidas'], ['45', '45 segundos'], ['60', '1 minuto'], ['90', '1 minuto y medio']], defecto: '60' },
     { clave: 'tienda', etiqueta: 'En la sala: tienda de ítems a los 3 minutos (pausa de 20 s para todos; no afecta la nota)', opciones: [['si', 'Sí'], ['no', 'No']], defecto: 'si' },
     { clave: 'rivales', etiqueta: 'Nivel de los rivales', opciones: [['suave', 'Suave'], ['normal', 'Normal'], ['dificil', 'Difícil']], defecto: 'normal' }
   ]

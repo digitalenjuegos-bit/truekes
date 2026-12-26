@@ -22,11 +22,13 @@ export function motivo(it, tengo, comprados, quedan) {
   return tengo < it.precio ? 'Te faltan ' + (it.precio - tengo) : '';
 }
 /* Turnos de la sala según el reloj común: n turnos iguales y, entre dos de ellos, la tienda (antes del turno `ks`) */
-export function plan(dura, preguntas, lectura, con = true) {
-  const arma = T => { const n = Math.max(preguntas, Math.floor((dura - T) / (lectura + 25)), 1), c = (dura - T) / n; return { n, c, T, lee: Math.min(lectura, c - 15), ks: -1 }; };
+export function plan(dura, preguntas, lectura, con = true, batalla = 25) {
+  const arma = T => { const n = Math.max(preguntas, Math.floor((dura - T) / (lectura + batalla)), 1), c = (dura - T) / n; return { n, c, T, lee: Math.min(lectura, c - 15), ks: -1 }; };
   const p = arma(SEGUNDOS); if (!con || p.n < 2 || dura < 200) return arma(0); p.ks = Math.max(1, Math.min(p.n - 1, Math.round(MINUTO / p.c))); return p;
 }
-export function momento(p, t) {   /* t = segundos desde la salida */
+/* ya = «turno|segundo»: todos respondieron ese turno (desde 1) y su batalla empieza en ese segundo. Solo adelanta, nunca atrasa */
+export function momento(p, t, ya = '') {   /* t = segundos desde la salida */
   t = Math.max(0, t); const ini = p.ks * p.c; if (p.ks > 0 && t >= ini) { if (t < ini + p.T) return { k: p.ks, tienda: true, batalla: false, falta: ini + p.T - t }; t -= p.T; }
-  const k = Math.min(p.n - 1, Math.floor(t / p.c + 1e-9)), en = t - k * p.c; return { k, tienda: false, batalla: en >= p.lee, falta: Math.max(0, en < p.lee ? p.lee - en : p.c - en) };
+  const k = Math.min(p.n - 1, Math.floor(t / p.c + 1e-9)), en = t - k * p.c, a = String(ya).split('|').map(Number), listos = a[0] === k + 1 && a[1] > 0, lee = listos ? Math.max(0, Math.min(p.lee, a[1] - k * p.c - (p.ks > 0 && k >= p.ks ? p.T : 0))) : p.lee;
+  return { k, tienda: false, listos, batalla: en >= lee, falta: Math.max(0, en < lee ? lee - en : p.c - en) };
 }

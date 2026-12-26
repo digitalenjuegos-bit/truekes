@@ -11,8 +11,8 @@ import { avisoTiempo } from '../base/candado.js';
 import { avisoPlazo } from '../base/tareas.js';
 import { crearCelebracion } from './celebrar.js';
 import { sonar, musica, alternarMudo, estaMudo } from './sonido.js';
-import { crearPartida, sortear, segundosPorRonda, TIPOS } from './partida.js';
-import { MUNDOS, PRODUCTOS, mundoDe } from './mundos.js';
+import { crearPartida, sortear, segundosPorRonda, TIPOS, CARGAS } from './partida.js';
+import { MUNDOS, PRODUCTOS, RETOS, RETO, mundoDe } from './mundos.js';
 import { crearEscena, EQUIPO } from './escena.js';
 import { crearArenita } from './arenita.js';
 import { JUEGO } from '../base/config.js';
@@ -51,11 +51,11 @@ const arenita = crearArenita($('tkArenita')), quedaS = () => Math.max(0, comun ?
 /* Turnos de la sala: el reloj común reparte la partida en turnos iguales; primero la pregunta y luego la batalla, a la vez para todos.
    Lo que alguien no alcanza a responder en su turno queda para después, y no le quita nota. Si el reloj da para más turnos que
    preguntas, salen adicionales del mismo banco, sin repetir: dan poder y puntos, nunca nota. */
-const LECTURA = Number(sesion.ajustes.lectura) || 35; let elPlan = null; const PLAN = () => (elPlan && elPlan.de === DURA ? elPlan : (elPlan = Object.assign(plan(DURA, N, LECTURA, sesion.ajustes.tienda !== 'no'), { de: DURA }))), turnos = () => PLAN().n;
-const turno = () => momento(PLAN(), DURA - quedaS());
+const LECTURA = Number(sesion.ajustes.lectura) || 35; let elPlan = null; const PLAN = () => (elPlan && elPlan.de === DURA ? elPlan : (elPlan = Object.assign(plan(DURA, N, LECTURA, sesion.ajustes.tienda !== 'no', Number(sesion.ajustes.batalla) || 60), { de: DURA }))), turnos = () => PLAN().n;
+let yaListos = ''; const turno = () => momento(PLAN(), DURA - quedaS(), yaListos);
 let turnoYa = '';
 function ritmo() {
-  const T = turno(), clave = T.k + (T.tienda ? 't' : T.batalla ? 'b' : 'p'), f = card.querySelector('.tk-falta'); if (f) f.textContent = (st.fase === 'tienda' ? 'La tienda cierra en ' : st.fase === 'pregunta' ? 'Tiempo para responder: ' : 'La batalla empieza en ') + Math.ceil(T.falta) + ' s';
+  const T = turno(), clave = T.k + (T.tienda ? 't' : T.batalla ? 'b' : 'p'), f = card.querySelector('.tk-falta'); if (f) f.textContent = (st.fase === 'tienda' ? 'La tienda cierra en ' : st.fase === 'pregunta' ? 'Tiempo para responder: ' : T.listos ? 'La batalla empieza en ' : 'Esperando a tus compañeros: máximo ') + Math.ceil(T.falta) + ' s';
   if (clave === turnoYa) { if (T.batalla && P && st.fase === 'arena') P.quedan = Math.max(0.05, T.falta); return; } turnoYa = clave;
   if (st.fase === 'arena') { volcar(); st.cargas = P.u[0].cargas; st.rival = 0; st.rondas++; sonar.fin(); presentando = null; $('tkVersus').hidden = true; cuenta = 0; }
   if (!T.tienda && dejaOir) { dejaOir(); dejaOir = null; } if (!T.tienda) cerrarTienda();
@@ -158,7 +158,7 @@ function preguntar(p, n) {
   abrir('', vel.reloj(p.pos), el('h2', null, 'PREGUNTA ' + n + ' DE ' + N), ...(junta ? [el('p', 'tk-falta', '')] : []), el('p', 'tk-q', p.q), ops);
 }
 function responder(p, i, botones) {
-  const extra = !!p.responder; if (cerrada || terminado || (extra ? st.exAct !== p.id : respondidas.has(p.pos))) return; const r = extra ? p.responder(i) : vel.contar(() => sesion.responder(p.pos, i)); if (extra) { st.exAct = null; st.exBien = (st.exBien || 0) + (r.ok ? 1 : 0); } else respondidas.add(p.pos); if (comun && !st.agotado) st.hecho = sala.id + turno().k; if (st.dejadas && st.dejadas[p.pos]) { if (r.ok && st.respMs !== null) st.respMs += st.dejadas[p.pos]; delete st.dejadas[p.pos]; }   /* el turno que dejó pasar también cuenta para el ranking */
+  const extra = !!p.responder; if (cerrada || terminado || (extra ? st.exAct !== p.id : respondidas.has(p.pos))) return; const r = extra ? p.responder(i) : vel.contar(() => sesion.responder(p.pos, i)); if (extra) { st.exAct = null; st.exBien = (st.exBien || 0) + (r.ok ? 1 : 0); } else respondidas.add(p.pos); if (comun && !st.agotado) { st.hecho = sala.id + turno().k; st.listoEn = [turno().k + 1, DURA - quedaS()]; } if (st.dejadas && st.dejadas[p.pos]) { if (r.ok && st.respMs !== null) st.respMs += st.dejadas[p.pos]; delete st.dejadas[p.pos]; }   /* el turno que dejó pasar también cuenta para el ranking */
   if (r.ok && comun) st.monBien = (st.monBien || 0) + 1;   /* monedas para la tienda */
   if (r.ok && !st.agotado) st.cargas = Math.min(3, st.cargas + 1); st.rival = r.ok || st.agotado ? 0 : 1; let d; do d = Math.floor(Math.random() * 3); while (st.rondas && d === st.demanda); st.demanda = d;
   (r.ok ? sonar.acierto : sonar.fallo)(); botones.forEach((b, k) => { b.disabled = true; if (k === r.correctaIdx) b.classList.add('ok'); else if (k === i) b.classList.add('bad'); }); r.ok ? celebra.acertar(botones[i], card) : celebra.fallar(botones[i], botones[r.correctaIdx]);
@@ -176,7 +176,7 @@ function presentar() {
   const v = $('tkVersus'), n = el('b', 'n', '3'), fila = eq => { const f = el('div', 'fila ' + (eq ? 'suya' : 'mia')), L = P.u.filter(u => u.eq === eq); (eq ? L : [L[1], L[0], L[2]]).forEach((u, i) => { const T = TIPOS[u.tipo], c = el('div', 'carta' + (u.humano ? ' yo' : '')); c.style.animationDelay = (eq ? 0 : 0.18) + i * 0.09 + 's'; c.append(foto(fotoDe(u, eq)), el('b', null, u.nombre && !u.humano ? u.nombre : T.nombre), el('small', null, u.humano ? 'TÚ · ' + T.rol : u.nombre ? T.nombre : T.rol)); if (u.gente && !u.humano) c.classList.add('real'); if (u.cargas) c.append(el('em', null, '⚡')); f.append(c); }); return f; };
   const m = el('div', 'medio'); m.append(el('span', null, 'RIVALES'), el('i', null, '⇅'), el('span', null, 'TU EQUIPO')); const c = el('p', 'cuenta', 'El mercado abre en '); c.append(n); v.replaceChildren(fila(1), m, fila(0), c); v.hidden = false; presentando = { t: 3.4, n };
 }
-function empezarRonda() { if (cerrada || terminado) return; celebra.limpiar(); capa.hidden = true; const primera = !st.rondas && st.fase === 'listo'; st.fase = 'arena'; guardar(); preparar(); if (comun) enchufar(alineada); if (primera) presentar(); cuenta = 3; espera = 0; acum = 0; ultimo = performance.now(); }
+function empezarRonda() { if (cerrada || terminado) return; celebra.limpiar(); capa.hidden = true; const primera = !st.rondas && st.fase === 'listo'; st.fase = 'arena'; guardar(); preparar(); if (comun) enchufar(alineada); if (primera) presentar(); cuenta = st.rondas ? 1.4 : 3; espera = 0; acum = 0; ultimo = performance.now(); }
 function acabarRonda() { if (comun && !st.agotado) return;   /* en la sala manda el turno común */ volcar(); st.cargas = P.u[0].cargas; st.rival = 0; st.rondas++; st.fase = 'entre'; guardar(); sonar.fin(); const d = st.marcador[0] - st.marcador[1]; gran(ultima() ? '¡TERMINÓ EL MERCADO!' : d > 0 ? '¡VAN GANANDO!' : d < 0 ? 'VAN PERDIENDO' : 'EMPATE', st.marcador[0] + ' a ' + st.marcador[1], null, 1900); quedaFin = 1.9; }
 const PASO = 1 / 60; let acum = 0;
 /* Lo lejano se oye más bajo y lo que está escondido no se delata */
@@ -186,7 +186,8 @@ function sucesos() {
   for (const e of P.eventos.splice(0)) { const u = e.u, yo = u && u.humano, aqui = e.w === P.vista; if (E3 && aqui) E3.suceso(e); if (!aqui && e.k !== 'vender' && !yo) continue;   /* lo de otras plazas no se ve ni se oye */
     if (e.k === 'tomar' && yo) sonar.tomar(); else if (e.k === 'lanzar') { const a = oye(u); if (a > 0.08) sonar.lanzar(u.tipo, a); } else if (e.k === 'cae') { const a = cerca(e.x, e.z) * 0.6; if (a > 0.1) sonar.cae(e.tipo, a); } else if (e.k === 'vuelve') { if (yo) sonar.vuelve(); } else if (e.k === 'toque' && (yo || e.por.humano)) { sonar.choque(e.por.tipo); flota(e.x, 1.6, e.z, '-' + e.dano, yo); }
     else if (e.k === 'vender') { if (aqui) (u.eq ? sonar.rival : () => sonar.vender(e.n))(); const m = document.querySelector(u.eq ? '.tk-marca.suya' : '.tk-marca.mia'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube'); if (aqui) flota(u.x, 2, u.z, '+' + e.v + (yo && e.x ? ' ¡de otra región!' : ''), u.eq === 1); }
-    else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), u.carga.length ? 'Lo que traes vale doble en esta plaza' : 'Lo de aquí vale doble en otra región', null, 1700); $('tkGran').classList.add('chico'); } }
+    else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), (u.carga.length ? 'Lo que traes vale doble aquí' : 'Lo de aquí vale doble en otra región') + ' · Reto: ' + RETOS[e.w].nombre, null, 2200); $('tkGran').classList.add('chico'); } }
+    else if (e.k === 'reto') { const r = RETOS[e.r]; sonar.item(r.son, 0.9); if (u.eq === 0) { gran(r.logro, r.eco, null, 2600); $('tkGran').classList.add('chico'); } else flota(0, 2.6, 0, 'Rivales: ' + r.nombre, true); }
     else if (e.k === 'item') { const it = ITEMS[e.i]; sonar.item(it.id, yo ? 1 : 0.35 + cerca(u.x, u.z) * 0.5); if (yo) { gran(it.nombre.toUpperCase(), it.eco, null, 2200); $('tkGran').classList.add('chico'); } else flota(u.x, 2.6, u.z, it.nombre, u.eq === 1); }
     else if (e.k === 'poder') { sonar.poder(u.tipo, yo ? 1 : 0.3 + cerca(u.x, u.z) * 0.35); if (yo) { gran(TIPOS[u.tipo].poder.toUpperCase(), TIPOS[u.tipo].eco, null, 2200); $('tkGran').classList.add('chico'); } else flota(u.x, 2.4, u.z, '⚡ ' + TIPOS[u.tipo].poder, u.eq === 1); }
     else if (e.k === 'cansado') { sonar.cansado(yo ? 1 : 0.25 + cerca(u.x, u.z) * 0.4); if (yo) gran('SIN ENERGÍA', 'Vuelves en 3 segundos', null, 2400); else flota(u.x, 1.8, u.z, 'SIN ENERGÍA', u.eq === 0); } }
@@ -242,8 +243,15 @@ document.addEventListener('visibilitychange', () => { ultimo = performance.now()
 /* ══════════ Tablero y rótulos ══════════ */
 function gran(t, s, icono, ms = 1500) { const g = $('tkGran'), m = el('small'); if (icono && FOTOS[icono]) m.append(foto(FOTOS[icono])); m.append(s || ''); g.replaceChildren(t, m); g.style.setProperty('--d', ms + 'ms'); g.classList.remove('va', 'chico'); void g.offsetWidth; g.classList.add('va'); }
 function flota(x, y, z, t, mal) { if (!E3 || $('tkFlota').childElementCount > 9) return; const q = E3.aPantalla(x, y, z), b = el('b', mal ? 'mal' : '', t); b.style.transform = `translate(${q.x - 14}px,${q.y}px)`; $('tkFlota').append(b); setTimeout(() => b.remove(), 1000); }
-let N3 = []; function nombres() { $('tkNombres').replaceChildren(); N3 = P.u.map(u => { const n = el('div', 'tk-nom' + (u.humano ? ' yo' : u.gente ? ' real' : '')), v = el('span', 'v'), i = el('i'), m = el('span', 'm'); n.style.setProperty('--c', u.humano ? '#5fe07a' : EQUIPO[u.eq]); v.append(i); n.append(el('b', null, u.humano ? 'TÚ' : u.nombre || TIPOS[u.tipo].nombre), v); const k = u.humano ? [0, 1, 2].map(() => m.appendChild(el('i'))) : []; if (u.humano) n.append(m); $('tkNombres').append(n); return { n, i, k }; }); }
-function colocar() { P.u.forEach((u, i) => { const o = N3[i], ve = !u.fuera && P.seVe(u); o.n.style.visibility = ve ? 'visible' : 'hidden'; if (!ve) return; const q = E3.aPantalla(u.x, u.carga.length ? 2.75 : 2.15, u.z); o.n.style.transform = `translate(${q.x.toFixed(1)}px,${(q.y - 24).toFixed(1)}px)`; o.i.style.transform = `scaleX(${u.energia / u.max})`; o.k.forEach((b, j) => b.style.setProperty('--k', Math.round(Math.max(0, Math.min(1, u.tiros + u.repone - j)) * 100) + '%')); }); }
+let N3 = []; function nombres() { $('tkNombres').replaceChildren(); N3 = P.u.map(u => { const n = el('div', 'tk-nom' + (u.humano ? ' yo' : u.gente ? ' real' : '')), v = el('span', 'v'), i = el('i'), m = el('span', 'm'); n.style.setProperty('--c', u.humano ? '#5fe07a' : EQUIPO[u.eq]); v.append(i); n.append(el('b', null, u.humano ? 'TÚ' : u.nombre || TIPOS[u.tipo].nombre), v); const k = u.humano ? Array.from({ length: CARGAS }, (_, i) => i).map(() => m.appendChild(el('i'))) : []; if (u.humano) n.append(m); $('tkNombres').append(n); return { n, i, k }; }); }
+/* Letrero del reto de la plaza, bajo su figura */
+const nReto = $('tkReto'); let txtReto = '';
+function letrero() {
+  const r = P.retos[P.vista], R = RETOS[P.vista], yo = P.u[0], en = P.u.filter(u => u.w === P.vista && !u.fuera && Math.hypot(u.x, u.z) < RETO.r), nos = en.filter(u => !u.eq).length, pelea = nos > 0 && nos <= en.length - nos, mio = en.includes(yo);
+  const t = r.pausa ? 'Vuelve en ' + Math.ceil(r.pausa) + ' s' : pelea ? '¡Saca a los rivales del círculo!' : mio ? '¡Quédate en el círculo!' : r.eq === 1 && r.v > 0.05 ? '¡Los rivales lo están ganando!' : 'Entra al círculo';
+  if (t !== txtReto) { txtReto = t; nReto.replaceChildren(el('b', null, R.nombre), el('span', null, t)); nReto.className = r.pausa ? 'pausa' : pelea || (r.eq === 1 && r.v > 0.05 && !mio) ? 'mal' : mio ? 'bien' : ''; }
+  const q = E3.aPantalla(0, 0, RETO.r + 0.1); nReto.style.transform = `translate(${q.x.toFixed(1)}px,${q.y.toFixed(1)}px) translate(-50%,-20%)`; }
+function colocar() { letrero(); P.u.forEach((u, i) => { const o = N3[i], ve = !u.fuera && P.seVe(u); o.n.style.visibility = ve ? 'visible' : 'hidden'; if (!ve) return; const q = E3.aPantalla(u.x, u.carga.length ? 2.75 : 2.15, u.z); o.n.style.transform = `translate(${q.x.toFixed(1)}px,${(q.y - 24).toFixed(1)}px)`; o.i.style.transform = `scaleX(${u.energia / u.max})`; o.k.forEach((b, j) => b.style.setProperty('--k', Math.round(Math.max(0, Math.min(1, u.tiros + u.repone - j)) * 100) + '%')); }); }
 function tablero(todo) {
   const m = P ? P.marcador : st.marcador; $('tkP0').textContent = m[0]; $('tkP1').textContent = m[1]; const s = P ? Math.ceil(P.quedan) : SEG, n = comun && !st.agotado ? turno().k + 1 : Math.min(N, Math.max(1, st.fase === 'pregunta' ? respondidas.size + 1 : respondidas.size)), tp = st.fase === 'arena' && ultima() ? 'Última ronda' : comun && !st.agotado ? 'Turno ' + n + ' de ' + turnos() : 'Pregunta ' + n + ' de ' + N + (st.fase === 'arena' ? ' · ronda ' + Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0') : ''); if ($('tkPreg').textContent !== tp) $('tkPreg').textContent = tp;
   const c = P ? P.u[0].cargas : st.cargas; $('tkPoder').classList.toggle('listo', c > 0); $('tkPoderC').textContent = c || '';
@@ -256,9 +264,9 @@ function tablero(todo) {
 function cerrarPartida(porSala) { cerrarTienda(); if (dejaOir) { dejaOir(); dejaOir = null; } if (hud) hud.quitar(); if (red) red.cerrar(); if (terminado || cerrada) return; capa.hidden = true; $('tkVersus').hidden = true; if (respondidas.size >= N) { volcar(); finalizar(); return; } volcar(); vel.interrumpir(); guardar(); cerrada = true; if (porSala === true) { avisoCerrada(textoCerrada(respondidas.size, N)); sesion.esperarNota(); } else sesion.tarea ? avisoPlazo(respondidas.size, N) : avisoTiempo(respondidas.size, N); }
 sesion.alCerrarse(() => cerrarPartida());
 function conectarSala() {
-  sala.alCambiar(s => { if (s) vistaSala = s; }); comun = !sala.solo; if (comun) { DURA = sala.dura || DURA; if (st.salaId !== sala.id) { st.salaId = sala.id; st.salaBase = st.ventas; st.marcador = [0, 0]; st.agotado = st.aviso60 = false; st.monBien = st.gastado = 0; st.bolsa = {}; st.comprados = {}; st.unidades = []; guardar(); } }
+  sala.alCambiar(s => { if (s) { vistaSala = s; if (s.ya) yaListos = s.ya; } }); comun = !sala.solo; if (comun) { DURA = sala.dura || DURA; if (st.salaId !== sala.id) { st.salaId = sala.id; st.salaBase = st.ventas; st.marcador = [0, 0]; st.agotado = st.aviso60 = false; st.monBien = st.gastado = 0; st.bolsa = {}; st.comprados = {}; st.unidades = []; st.listoEn = null; guardar(); } }
   hud = tableroSala(sala, { alTerminar: s => { salaFin = s; } }); sala.alCerrarse(() => cerrarPartida(true));
-  sala.mover(() => ({ lugar: 0, dx: 0, dy: 0, puntos: puntosSala(), prog: respondidas.size / N, llegada: 0 }), dormirOculto);
+  sala.mover(() => ({ lugar: 0, dx: (st.listoEn || [0])[0], dy: (st.listoEn || [0, 0])[1], puntos: puntosSala(), prog: respondidas.size / N, llegada: 0 }), dormirOculto);
   podioEnJuego({ sala, ada: sesion.examen.titulo || '', curso: sesion.estudiante.curso, vel, jugando: () => !terminado && !cerrada, ocupado: () => !capa.hidden, alAbrir() { mirando = true; soltarTodo(); }, alCerrar() { mirando = false; ultimo = performance.now(); } });
 }
 async function finalizar() {
