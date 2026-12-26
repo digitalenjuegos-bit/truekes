@@ -34,16 +34,16 @@ export const enRio = (x, z) => { const s = z > 0 ? 1 : -1; return Math.abs(z * s
 /* Los doce productos con un número propio: así conservan su origen al viajar por los túneles */
 /* Misiones: cada una tiene dos pasos y se cumple una sola vez por partida. [clave del suceso, cuántos, texto] */
 export const MISIONES = [
-  [['barco', 2, 'Gana el barco de carga'], ['vende', 6, 'Vende productos aquí']],
+  [['barco', 2, 'Círculo: espera un barco'], ['vende', 6, 'Vende productos aquí']],
   [['sube', 6, 'Sube productos al tren'], ['cobra', 2, 'Cobra en la estación']],
   [['aporta', 6, 'Lleva ingredientes a la olla'], ['medicina', 3, 'Vende medicinas']],
-  [['vuelo', 2, 'Trae vuelos de turistas'], ['vende', 6, 'Vende productos aquí']]];
+  [['vuelo', 2, 'Círculo: espera un vuelo'], ['vende', 6, 'Vende productos aquí']]];
 /* Ronda experta: se abre al cumplir las cuatro. Cada una da puntos para el ranking y vida al equipo en la batalla final */
 export const EXPERTAS = [
   [['importa', 8, 'Vende aquí productos de otras regiones'], ['golpe', 8, 'Acierta lanzamientos aquí']],
   [['express', 3, 'Sube 3 productos juntos al tren'], ['golpe', 8, 'Acierta lanzamientos aquí']],
   [['medfuera', 3, 'Vende medicinas en otra región'], ['golpe', 8, 'Acierta lanzamientos aquí']],
-  [['vuelo', 3, 'Trae vuelos de turistas'], ['importa', 6, 'Vende aquí productos de otras regiones']]];
+  [['vuelo', 3, 'Círculo: espera un vuelo'], ['importa', 6, 'Vende aquí productos de otras regiones']]];
 export const PRODUCTOS = MUNDOS.flatMap((m, w) => m.productos.map(q => ({ ...q, w }))), origen = k => Math.floor(k / 3); PRODUCTOS[MEDICINA] = { id: 'medicina', nombre: 'Medicina', w: 2 };
 /* Las preguntas se reparten en partes parejas entre los mundos; con menos de cuatro preguntas hay menos mundos */
 export const cuantos = n => Math.max(1, Math.min(MUNDOS.length, n));
