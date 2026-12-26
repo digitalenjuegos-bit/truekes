@@ -17,6 +17,11 @@ export const MUNDOS = [
   { id: 'galapagos', bocas: par(abre([boca(-6.8, 0.8, 0)])), nombre: 'Galápagos', lugar: 'Puerto de las islas', color: '#1f8fc4', productos: [{ id: 'cafe', nombre: 'Café' }, { id: 'atun', nombre: 'Atún' }, { id: 'postal', nombre: 'Turismo' }],
     fijos: arena([caja(-2.2, 4.8), cajaV(-5.8, 4), caja(4.8, 7), poste(3, 3.6), poste(-4, 8), agua(6, 2, 2.4, 2.2), orilla(caja(-11.4, 3.2)), orilla(cajaV(3.8, 9.6)), orilla(poste(12, 5.6))]), matas: par(abre([mata(6.7, 9.4, 2.2, 2), mata(-6.8, 7.4, 2, 2.4), mata(1, 6.4, 2, 1.4), mata(5.4, 4.6, 2, 1.8), orilla(mata(-5.2, 10.4, 2.8, 1.8)), orilla(mata(12.3, 0.4, 1.2, 2))])) }
 ];
+/* Con cuatro equipos hay un puesto cerca de cada esquina; se quita lo que estorbe delante. Sigue siendo igual al girarla media vuelta */
+export const ESQUINA = 7;
+const cerca4 = (o, m, k) => Math.abs(Math.abs(o.x) - ESQUINA) < o.w / 2 + m && Math.abs(Math.abs(o.z) - 10) < o.d / 2 + k;
+const CUATRO = MUNDOS.map(m => ({ ...m, matas: m.matas.filter(o => !cerca4(o, 1.7, 1.5)), fijos: m.fijos.filter(o => o.m !== 'puesto' && !cerca4(o, 2.5, 2.1)).concat([[-1, 1], [1, -1], [1, 1], [-1, -1]].map(([a, b]) => ({ x: a * ESQUINA, z: b * 11.3, w: 3.2, d: 1.2, m: 'puesto', giro: b < 0 }))) }));
+export const mapaDe = equipos => equipos > 2 ? CUATRO : MUNDOS;
 /* Reto de cada región: ocupar el círculo del centro SEG segundos (menos si van varios; con rivales dentro se detiene). Luego descansa */
 export const RETOS = [
   { id: 'barco', nombre: 'Barco de carga', logro: '¡LLEGÓ EL BARCO!', eco: 'Más oferta: seis productos para recoger', fx: 'item_cosecha', son: 'cosecha' },
@@ -32,18 +37,19 @@ export const trenPara = r => r.t >= TREN.llega + TREN.entra && r.t < TREN.llega 
 export const TALLER = { r: 2.5, seg: 4, vale: 9 }, MEDICINA = 12, RIO = { z: 3.4, m: 0.95, v: 1.5, puentes: [-3, 8] };
 export const enRio = (x, z) => { const s = z > 0 ? 1 : -1; return Math.abs(z * s - RIO.z) < RIO.m && !RIO.puentes.some(q => Math.abs(x * s - q) < 0.95) ? s : 0; };
 /* Los doce productos con un número propio: así conservan su origen al viajar por los túneles */
-/* Misiones: cada una tiene dos pasos y se cumple una sola vez por partida. [clave del suceso, cuántos, texto] */
+/* Misiones: cada una tiene dos pasos y se cumple una sola vez por partida. [clave del suceso, cuántos, texto de la lista, instrucción completa] */
+const CIRCULO = q => 'Entra al círculo del centro y quédate 5 segundos, con más gente de tu equipo que de los rivales. ' + q, VENDE = n => 'Recoge productos pasando por encima (llevas hasta 3) y llévalos a tu puesto, el verde. Se venden solos al llegar. Vende ' + n + '.', TIRA = 'Lanza paquetes a los rivales mientras estás en esta región. Cuenta cada paquete que les dé. Acierta 8.', FUERA = (de, n) => 'Recoge productos en ' + de + ', vuelve por los túneles y véndelos en tu puesto de aquí. Vende ' + n + '.';
 export const MISIONES = [
-  [['barco', 2, 'Círculo: espera un barco'], ['vende', 6, 'Vende productos aquí']],
-  [['sube', 6, 'Sube productos al tren'], ['cobra', 2, 'Cobra en la estación']],
-  [['aporta', 6, 'Lleva ingredientes a la olla'], ['medicina', 3, 'Vende medicinas']],
-  [['vuelo', 2, 'Círculo: espera un vuelo'], ['vende', 6, 'Vende productos aquí']]];
+  [['barco', 2, 'Círculo: trae barcos', CIRCULO('Llega un barco con productos. Trae 2 barcos.')], ['vende', 6, 'Vende en tu puesto', VENDE(6)]],
+  [['sube', 6, 'Sube productos al tren', 'Recoge productos y espera junto a la vía. Cuando el tren se detenga, acércate con ellos y se suben solos. Sube 6.'], ['cobra', 2, 'Cobra en la estación', 'Cuando el tren se va, tu pago aparece en un cofre, en la estación de tu lado de la vía. Pasa por encima. Cobra 2 veces.']],
+  [['aporta', 6, 'Ingredientes a la olla', 'Recoge canela, yuca y guayusa y acércate a la olla del centro. Con una de cada una se prepara una medicina. Entrega 6 ingredientes.'], ['medicina', 3, 'Vende medicinas', 'La medicina aparece junto a la olla. Pasa por encima para cogerla y llévala a tu puesto. Cuentan también las que vendan tus compañeros aquí. Vendan 3.']],
+  [['vuelo', 2, 'Círculo: trae turistas', CIRCULO('Llega un vuelo con turistas; no tienes que buscarlos. Trae 2 vuelos.')], ['vende', 6, 'Vende en tu puesto', VENDE(6)]]];
 /* Ronda experta: se abre al cumplir las cuatro. Cada una da puntos para el ranking y vida al equipo en la batalla final */
 export const EXPERTAS = [
-  [['importa', 8, 'Vende aquí productos de otras regiones'], ['golpe', 8, 'Acierta lanzamientos aquí']],
-  [['express', 3, 'Sube 3 productos juntos al tren'], ['golpe', 8, 'Acierta lanzamientos aquí']],
-  [['medfuera', 3, 'Vende medicinas en otra región'], ['golpe', 8, 'Acierta lanzamientos aquí']],
-  [['vuelo', 3, 'Círculo: espera un vuelo'], ['importa', 6, 'Vende aquí productos de otras regiones']]];
+  [['importa', 8, 'Vende aquí lo de otras regiones', FUERA('la Sierra, la Amazonía o Galápagos', 8)], ['golpe', 8, 'Dale a rivales con paquetes', TIRA]],
+  [['express', 3, 'Sube 3 productos juntos al tren', 'Junta 3 productos antes de que llegue el tren y súbelos todos de una vez. Hazlo 3 veces.'], ['golpe', 8, 'Dale a rivales con paquetes', TIRA]],
+  [['medfuera', 3, 'Vende medicinas en otra región', 'Prepara medicinas en la olla, llévalas por el túnel y véndelas en tu puesto de la Costa, la Sierra o Galápagos. Vende 3.'], ['golpe', 8, 'Dale a rivales con paquetes', TIRA]],
+  [['vuelo', 3, 'Círculo: trae turistas', CIRCULO('Llega un vuelo con turistas. Trae 3 vuelos.')], ['importa', 6, 'Vende aquí lo de otras regiones', FUERA('la Costa, la Sierra o la Amazonía', 6)]]];
 export const PRODUCTOS = MUNDOS.flatMap((m, w) => m.productos.map(q => ({ ...q, w }))), origen = k => Math.floor(k / 3); PRODUCTOS[MEDICINA] = { id: 'medicina', nombre: 'Medicina', w: 2 };
 /* Las preguntas se reparten en partes parejas entre los mundos; con menos de cuatro preguntas hay menos mundos */
 export const cuantos = n => Math.max(1, Math.min(MUNDOS.length, n));

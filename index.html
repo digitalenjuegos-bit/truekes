@@ -36,7 +36,7 @@
     <li><b>Mira la demanda:</b> en cada ronda un producto se vende al doble.</li>
     <li><b>Lanza paquetes</b> a los rivales. Si uno se queda sin energía, suelta lo que lleva y vuelve a su puesto.</li>
     <li><b>Escóndete entre las plantas:</b> ahí no te ven mientras no lances.</li>
-    <li><b>En la sala con tu curso juegan en equipos de tres:</b> tus compañeros llevan su nombre sobre fondo claro; los lugares libres los ocupan personajes del juego.</li>
+    <li><b>En la sala con tu curso juegan en equipos de tres:</b> tus compañeros llevan su nombre sobre fondo claro; los lugares libres los ocupan personajes del juego. Si son 7 o más, compiten <b>cuatro equipos</b> en la misma plaza, cada uno con su color.</li>
     <li><b>Tienda, solo en la sala:</b> cerca de los 3 minutos la batalla se detiene 20 segundos para todos. Tienes una moneda por cada punto vendido y dos por cada acierto. Los ítems son caros, hay <b>pocas unidades para tu equipo</b> y puedes llevar hasta dos: piensa bien en qué gastar. Gastarlas no te quita puntos ni cambia tu nota.</li>
   </ol>
   <table class="tk-teclas"><tr><th></th><th>Computadora</th><th>Celular</th></tr>
@@ -45,6 +45,7 @@
     <tr><td>Lanzar al más cercano</td><td>Espacio</td><td>Toca el botón rojo</td></tr>
     <tr><td>Lanzamiento cargado (gasta 2)</td><td>Mantén Espacio o el clic 3 segundos y suelta</td><td>Mantén el botón rojo 3 segundos y suelta</td></tr>
     <tr><td>Usar tu poder</td><td>E</td><td>Botón amarillo</td></tr>
+    <tr><td>Ver qué hacer en la región</td><td>M o el botón ?</td><td>Botón ?</td></tr>
     <tr><td>Usar tus ítems</td><td>1 y 2</td><td>Botones sobre el rojo</td></tr></table>
   <p><b>Cómo termina:</b> la última ronda es la <b>batalla final</b>. Cada equipo tiene una sola barra de vida para los tres, y todos pueden moverse por las cuatro regiones. Gana el equipo que deja sin vida al otro; si se acaba el tiempo, el que conserva más. El <b>centro de la Costa</b> se abre cada cierto tiempo: el equipo que lo domina le quita 6 % de vida al otro. En el tramo decisivo, cada golpe quita más.</p>
   <p><b>El podio, solo en la sala:</b> lo que más pesa es responder bien, con hasta 200 puntos repartidos entre las preguntas que respondes antes de que el reloj llegue a cero. También suman tus ventas, los golpes que aciertas, dejar rivales sin energía (5 cada uno), cumplir las cuatro misiones (10), cada experta (5) y ganar la batalla final (20). Tu nota depende solo de tus aciertos.</p>
@@ -64,8 +65,9 @@
   <div class="tk-arenita" id="tkArenita"></div>
   <div class="tk-centro"><span id="tkDem"></span><em id="tkDonde" hidden></em></div>
   <div class="tk-marca suya"><small>RIVALES</small><b id="tkP1">0</b><img id="tkIco1" alt=""></div>
-  <div class="tk-lado"><span id="tkMon" hidden></span><span id="tkPreg"></span><button id="tkMudo" type="button" aria-label="Sonido"></button><button id="tkPausa" type="button" aria-label="Pausa">⏸</button></div>
+  <div class="tk-lado"><span id="tkMon" hidden></span><span id="tkPreg"></span><button id="tkQue" type="button" aria-label="Qué hago en esta región">?</button><button id="tkMudo" type="button" aria-label="Sonido"></button><button id="tkPausa" type="button" aria-label="Pausa">⏸</button></div>
   <div class="tk-gran" id="tkGran" aria-live="polite"></div>
+  <div class="tk-guia" id="tkGuia" aria-live="polite" hidden></div>
   <div class="tk-flota" id="tkFlota" aria-hidden="true"></div>
   <div class="tk-versus" id="tkVersus" hidden></div>
   <button class="ev-btn gris xs" id="tkSaltar" type="button" hidden>SALTAR ▸</button>

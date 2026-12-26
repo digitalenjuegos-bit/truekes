@@ -8,7 +8,7 @@
    arena) o 'sigue' (solo mueve a su personaje; lo demás llega de quien manda, ver red.js). u.gente = lugar de un estudiante;
    u.lejos = lo mueve otro equipo. Cada quien se ve abajo: para el segundo equipo el mapa está girado, y los mapas son simétricos.
    Nada de esto toca la nota: la nota sale solo de los aciertos. */
-import { MUNDOS, origen, RETO, TREN, trenEn, trenPara, TALLER, MEDICINA, RIO, enRio } from './mundos.js';
+import { MUNDOS as MUNDOS2, mapaDe, ESQUINA, origen, RETO, TREN, trenEn, trenPara, TALLER, MEDICINA, RIO, enRio } from './mundos.js';
 import { ITEMS } from './tienda.js';
 export const ANCHO = 26, FONDO = 24, R = 0.45, CUPO = 3;
 /* energia: aguante. tiro: n paquetes, abre (abanico en radianes), alcance, vel, dano, radio, empuja; y su truco:
@@ -50,18 +50,23 @@ export const ACIERTOS = 25, MISION = 5, BONO_JUEGO = 0.12;
 export const DOMINA = 0.06, DECIDE = 0.3, FUERTE = 1.6;
 export const VIDA = 18, REMONTA = 0.72;   /* al equipo que va perdiendo cada golpe le quita menos: la batalla se decide al final */
 export const PUESTO = [{ x: 0, z: 9.6 }, { x: 0, z: -9.6 }], RADIO_PUESTO = 1.5;
+/* Cuatro equipos: 0 y 2 abajo, 1 y 3 arriba (cada uno frente a otro, girado media vuelta). Vistos por el equipo `mi`: él es el 0 y queda abajo */
+const PUESTO4 = [{ x: -ESQUINA, z: 9.6 }, { x: ESQUINA, z: -9.6 }, { x: ESQUINA, z: 9.6 }, { x: -ESQUINA, z: -9.6 }];
+export const puestosDe = (equipos, mi = 0) => { const T = equipos > 2 ? PUESTO4 : PUESTO, g = mi % 2 ? -1 : 1; return T.map((_, e) => { const q = T[e === 0 ? mi : e === mi ? 0 : e]; return { x: q.x * g, z: q.z * g }; }); };
+export const VIDA4 = 1;   /* vida por equipo cuando compiten cuatro, frente a la de dos */
 const VAGON = [{ x: 0, z: 0, w: TREN.w, d: TREN.d, m: 'tren' }];
 const C = 0.5, NX = ANCHO / C, NZ = FONDO / C, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const dentro = (x, z, o, m) => Math.abs(x - o.x) < o.w / 2 + m && Math.abs(z - o.z) < o.d / 2 + m;
 /* n personajes distintos, sin repetir los de `sin` */
 export function sortear(n, sin = [], azar = Math.random) { const l = Object.keys(TIPOS).filter(k => !sin.includes(k)), r = []; while (r.length < n) r.push(l.splice(Math.floor(azar() * l.length), 1)[0]); return r; }
-export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0], cargas = 0, cargaRival = 0, segundos = 25, demanda = 0, aliados = null, contra = null, mundo = 0, azar = Math.random, equipo = null, modo = 'solo', bolsa = {}, final = false, vida = 0, antes = null, continua = false } = {}) {
+export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0], cargas = 0, cargaRival = 0, segundos = 25, demanda = 0, aliados = null, contra = null, mundo = 0, azar = Math.random, equipo = null, modo = 'solo', bolsa = {}, final = false, vida = 0, antes = null, continua = false, equipos = 0 } = {}) {
+  const NE = equipo ? equipo.length / 3 : equipos || 2, EQS = Array.from({ length: NE }, (_, i) => i), MUNDOS = mapaDe(NE), PUESTO = puestosDe(NE, equipo ? Math.floor(equipo[0].s / 3) : 0), lado = e => Math.sign(PUESTO[e].z), cada = v => EQS.map(() => v), previsto = vida / VIDA; if (NE > 2) vida = Math.round(vida * VIDA4);
   /* final: batalla por la vida del equipo (una sola barra para los tres). antes = la batalla anterior: se retoma donde quedó. continua = después sigue otra igual */
   const enMata = u => u.w >= 0 && MUNDOS[u.w].matas.some(o => dentro(u.x, u.z, o, -0.1));
-  const al = equipo ? equipo.slice(1, 3).map(q => q.tipo) : aliados || sortear(2, [tipo], azar), ri = equipo ? equipo.slice(3).map(q => q.tipo) : contra || sortear(3, [], azar), base = NIVEL[nivel] || NIVEL.normal, dif = final ? NIVEL_F[nivel] || NIVEL_F.normal : base;
-  const nuevo = (id, eq, tipo, x, humano) => ({ id, eq, tipo, w: mundo, va: null, pisa: 0, sale: false, humano: !!humano, nivel: 0, racha: 0, x, z: PUESTO[eq].z, sx: x, x0: 0, z0: 0, vx: 0, vz: 0, dx: 0, dz: eq ? 1 : -1, carga: [], energia: TIPOS[tipo].energia * AGUANTE, max: TIPOS[tipo].energia * AGUANTE, escudo: 0, caro: 0, fuerte: 0, turbo: 0, quieto: 9, tiros: CARGAS, repone: 0, espera: 0, fuera: 0, lento: 0, rapido: 0, visto: 0, gx: 0, gz: 0, toque: 0, piensa: azar() * 0.3, meta: null, ia: eq ? dif : final ? ALIADO_F : ALIADO, cargas: 0, s: id, gente: !!humano, nombre: '', v: 0, lejos: false, desde: 0, muertes: 0, mia: [0, 0, 0], tx: x, tz: PUESTO[eq].z, visto_t: 0 });
-  const p = { modo, vida: [vida, vida], vidaMax: vida, bono: [0, 0], gana: null, hechas: null, bolsa: { ...bolsa }, bombas: [], diario: [], nEv: 1, acciones: [], nAc: 1, rival: cargaRival, mundo, enMata, t: 0, quedan: segundos, marcador: marcador.slice(), propias: 0, cansados: 0, viajes: 0, fuera: 0, vista: mundo, desde: 0, demanda: mundo * 3 + demanda, productos: [], paquetes: [], barreras: [], eventos: [], sale: [0, 0.2, 0.4, 0.6], prox: 1, fin: false,
-    u: [nuevo(0, 0, tipo, 0, true), nuevo(1, 0, al[0], -1.8), nuevo(2, 0, al[1], 1.8), nuevo(3, 1, ri[0], -1.8), nuevo(4, 1, ri[1], 1.8), nuevo(5, 1, ri[2], 0)], zonas: [], solo: null, retos: [0, 1, 2, 3].map(w => ({ eq: -1, v: 0, pausa: final ? 20 : 4, ...(w === 1 ? { t: 3, dir: 1, lado: 1, carga: [0, 0], cobro: [0, 0] } : w === 2 ? { hay: [0, 0], hace: [0, 0] } : {}) })) };
+  const al = equipo ? equipo.slice(1, 3).map(q => q.tipo) : aliados || sortear(2, [tipo], azar), ri = equipo ? equipo.slice(3).map(q => q.tipo) : contra || EQS.slice(1).flatMap(() => sortear(3, [], azar)), base = NIVEL[nivel] || NIVEL.normal, dif = final ? NIVEL_F[nivel] || NIVEL_F.normal : base;
+  const nuevo = (id, eq, tipo, x, humano) => ({ id, eq, rol: id < 6 ? id : 3 + id % 3, tipo, w: mundo, va: null, pisa: 0, sale: false, humano: !!humano, nivel: 0, racha: 0, x: x += PUESTO[eq].x, z: PUESTO[eq].z, sx: x, x0: 0, z0: 0, vx: 0, vz: 0, dx: 0, dz: -lado(eq), carga: [], energia: TIPOS[tipo].energia * AGUANTE, max: TIPOS[tipo].energia * AGUANTE, escudo: 0, caro: 0, fuerte: 0, turbo: 0, quieto: 9, tiros: CARGAS, repone: 0, espera: 0, fuera: 0, lento: 0, rapido: 0, visto: 0, gx: 0, gz: 0, toque: 0, piensa: azar() * 0.3, meta: null, ia: eq ? dif : final ? ALIADO_F : ALIADO, cargas: 0, s: id, gente: !!humano, nombre: '', v: 0, lejos: false, desde: 0, muertes: 0, mia: [0, 0, 0], tx: x, tz: PUESTO[eq].z, visto_t: 0 });
+  const p = { modo, equipos: NE, puestos: PUESTO, vida: cada(vida), vidaMax: vida, bono: cada(0), gana: null, hechas: null, bolsa: { ...bolsa }, bombas: [], diario: [], nEv: 1, acciones: [], nAc: 1, rival: cargaRival, mundo, enMata, t: 0, quedan: segundos, marcador: cada(0).map((_, i) => marcador[i] || 0), propias: 0, cansados: 0, viajes: 0, fuera: 0, vista: mundo, desde: 0, demanda: mundo * 3 + demanda, productos: [], paquetes: [], barreras: [], eventos: [], sale: [0, 0.2, 0.4, 0.6], prox: 1, fin: false,
+    u: [nuevo(0, 0, tipo, 0, true), nuevo(1, 0, al[0], -1.8), nuevo(2, 0, al[1], 1.8), ...EQS.slice(1).flatMap(e => [-1.8, 1.8, 0].map((x, i) => nuevo(e * 3 + i, e, ri[e * 3 - 3 + i], x)))], zonas: [], solo: null, retos: [0, 1, 2, 3].map(w => ({ eq: -1, v: 0, pausa: final ? 20 : 4, ...(w === 1 ? { t: 3, dir: 1, lado: 1, carga: cada(0), cobro: cada(0) } : w === 2 ? { hay: cada(0), hace: cada(0) } : {}) })) };
   if (equipo) p.u.forEach((u, i) => { const q = equipo[i]; Object.assign(u, { s: q.s, gente: q.gente, nombre: q.nombre, v: q.v, lejos: q.gente && i > 0 }); });
   const cargarRival = eq => { const l = p.u.filter(o => o.eq !== eq && !o.gente); if (l.length) l[Math.floor(azar() * l.length)].cargas = 1; };
   p.u[0].cargas = cargas; if (cargaRival && modo !== 'sigue') cargarRival(0);
@@ -74,11 +79,11 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
 
   const sembrar = (w, x, z, k, de) => p.productos.push({ id: p.prox++, w, k, x, z, t: 0, de: de || null });
   function brotar(w) { for (let i = 0; i < 14; i++) { const a = azar() * 7, r = 1.7 + azar() * 2.4, x = Math.cos(a) * r * 1.7, z = Math.sin(a) * r; if (libre(x, z, -1, 0.35, w) && !(w === 1 && Math.abs(z) < 1.3) && !p.productos.some(q => q.w === w && dist(q, { x, z }) < 0.8) && !MUNDOS[w].bocas.some(b => dist(b, { x, z }) < 1.1)) return sembrar(w, x, z, w * 3 + Math.floor(azar() * 3)); } }
-  for (let w = 0; w < 4; w++) for (let i = 0; i < (w === mundo ? 6 : 5); i++) brotar(w);
+  for (let w = 0; w < 4; w++) for (let i = 0; i < (w === mundo ? 6 : 5) + (NE > 2 ? 3 : 0); i++) brotar(w);
 
   /* Camino: distancias desde la meta por la cuadrícula; el personaje va a la casilla vecina más cercana a ella */
   const D = new Float32Array(NX * NZ), Q = new Int32Array(NX * NZ * 4), mapas = {}; let sello = '';
-  function mapa(eq, w) { const c = eq + 2 * w; const s = p.barreras.map(b => b.id).join() + trenPara(p.retos[1]); if (s !== sello) { sello = s; for (const k in mapas) delete mapas[k]; }
+  function mapa(eq, w) { const c = eq + NE * w; const s = p.barreras.map(b => b.id).join() + trenPara(p.retos[1]); if (s !== sello) { sello = s; for (const k in mapas) delete mapas[k]; }
     if (!mapas[c]) { const L = mapas[c] = new Uint8Array(NX * NZ); for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) L[j * NX + i] = libre((i + 0.5) * C - ANCHO / 2, (j + 0.5) * C - FONDO / 2, eq, R - 0.04, w) ? 1 : 0; } return mapas[c]; }
   function rumbo(u, m) {
     if (dist(u, m) < 0.9) return { x: m.x - u.x, z: m.z - u.z };
@@ -98,7 +103,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   /* Esperar moviéndose cerca de un punto, para no quedar de blanco fácil */
   function ronda(u, x, z, a, b) { if (u.meta && u.meta.ronda && dist(u, u.meta) > 0.7 && azar() < 0.7) return u.meta; for (let k = 0; k < 8; k++) { const q = { x: x + (azar() - 0.5) * 2 * a, z: z + (azar() - 0.5) * 2 * b, mision: true, ronda: true }; if (libre(q.x, q.z, u.eq, R + 0.05, u.w) && dist(q, u) > 0.7) return q; } return { x, z, mision: true }; }
   function mision(u) {
-    const s = u.eq ? -1 : 1, listo = u.id === 2 || u.id === 4 || (u.meta && u.meta.mision) || azar() < 0.3; if (!listo) return null;
+    const s = lado(u.eq), listo = u.rol === 2 || u.rol === 4 || (u.meta && u.meta.mision) || azar() < 0.3; if (!listo) return null;
     if (u.w === 1) { const r = p.retos[1], t = r.t - TREN.llega, fin = TREN.entra + TREN.para - 1; if (r.cobro[u.eq] && !p.u.some(o => o !== u && o.eq === u.eq && o.meta && o.meta.cobra)) return { x: r.lado * TREN.x, z: s * TREN.z, mision: true, cobra: true };
       if (u.carga.some(k => k !== MEDICINA) && r.carga[u.eq] < TREN.cupo && t > -4 && t < fin) return t < TREN.entra ? ronda(u, 0, (u.z >= 0 ? 1 : -1) * 2, 3.4, 0.5) : { x: Math.max(-3.2, Math.min(3.2, u.x)), z: (u.z >= 0 ? 1 : -1) * 1.6, mision: true }; }
     if (u.w === 2 && !u.carga.includes(MEDICINA)) { const r = p.retos[2], falta = k => origen(k) === 2 && !(r.hay[u.eq] & 1 << k % 3); if (r.hace[u.eq] > 0) return u.carga.length < cupo(u) ? ronda(u, 0, s * 2.1, 1.7, 0.4) : null;
@@ -163,9 +168,11 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   function estallar(b) { for (const v of p.u) { if (v.eq === b.eq || v.fuera || v.w !== b.w) continue; const d = dist(v, b) || 0.01; if (d > (b.id === 'choque' ? 6.5 : 5)) continue;
     if (b.id === 'choque') recibe(v, { u: b.u, dano: 75 * AGUANTE, x: v.x, z: v.z, dx: (v.x - b.x) / d, dz: (v.z - b.z) / d, T: { empuja: 6 / EMPUJE } }); else if (!(v.escudo > 0)) { soltar(v); v.lento = 3; v.visto = 1; } } }
   function soltar(u) { u.carga.splice(0).forEach(k => { for (let j = 0; j < 9; j++) { const a = azar() * 7, r = 0.5 + azar() * 0.9, x = u.x + Math.cos(a) * r, z = u.z + Math.sin(a) * r; if (libre(x, z, -1, 0.3, u.w)) return sembrar(u.w, x, z, k, { x: u.x, z: u.z }); } sembrar(u.w, u.x, u.z, k, { x: u.x, z: u.z }); }); }
+  /* Gana el último equipo con vida. Con cuatro, los que se quedan sin vida salen y la batalla sigue */
+  const caido = e => final && p.vidaMax > 0 && p.vida[e] <= 0, decidir = () => { const L = EQS.filter(e => !caido(e)); if (L.length < 2 && p.gana === null) { p.gana = L[0] ?? 0; p.cayo = true; } };
   function recibe(v, q) {
-    if (p.modo === 'sigue') return;   /* los golpes los decide quien manda */
-    let dano = q.dano; if (v.escudo > 0) { const e = Math.min(v.escudo, dano); v.escudo -= e; dano -= e; } if (final && p.vidaMax) { p.vida[v.eq] = Math.max(0, p.vida[v.eq] - Math.min(dano, v.energia) * (p.decide() ? FUERTE : 1) * (p.vida[1 - v.eq] - p.vida[v.eq] > p.vidaMax * 0.08 ? REMONTA : 1)); if (!p.vida[v.eq] && p.gana === null) { p.gana = 1 - v.eq; p.cayo = true; } } v.energia -= dano; v.quieto = 0; v.toque = 0.18; v.visto = 1; v.gx += q.dx * q.T.empuja * EMPUJE; v.gz += q.dz * q.T.empuja * EMPUJE; di('toque', { u: v, por: q.u, dano: Math.round(q.dano), x: q.x, z: q.z, ix: q.dx * q.T.empuja * EMPUJE, iz: q.dz * q.T.empuja * EMPUJE });
+    if (p.modo === 'sigue' || v.fuera || caido(v.eq) || p.gana !== null) return;   /* los golpes los decide quien manda */
+    let dano = q.dano; if (v.escudo > 0) { const e = Math.min(v.escudo, dano); v.escudo -= e; dano -= e; } if (final && p.vidaMax) { p.vida[v.eq] = Math.max(0, p.vida[v.eq] - Math.min(dano, v.energia) * (p.decide() ? FUERTE : 1) * (Math.max(...p.vida) - p.vida[v.eq] > p.vidaMax * 0.08 ? REMONTA : 1)); if (!p.vida[v.eq]) decidir(); } v.energia -= dano; v.quieto = 0; v.toque = 0.18; v.visto = 1; v.gx += q.dx * q.T.empuja * EMPUJE; v.gz += q.dz * q.T.empuja * EMPUJE; di('toque', { u: v, por: q.u, dano: Math.round(q.dano), x: q.x, z: q.z, ix: q.dx * q.T.empuja * EMPUJE, iz: q.dz * q.T.empuja * EMPUJE });
     if (v.energia <= 0) { const n = v.carga.length; di('cansado', { u: v, por: q.u, n }); soltar(v); v.energia = 0; v.escudo = 0; v.fuera = 3; v.muertes++; v.meta = null; if (q.u.humano) p.cansados++; if (activo(q.u)) q.u.mia[2]++; }
   }
   function tomar(u, q) { u.carga.push(q.k); p.productos.splice(p.productos.indexOf(q), 1); u.piensa = Math.min(u.piensa, 0.05); di('tomar', { u, q }); }
@@ -175,25 +182,25 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   function tren(dt, sigue) {
     const r = p.retos[1], antes = r.t; r.t += dt; if (sigue) { if (r.t >= TREN.ciclo) { r.t -= TREN.ciclo; r.dir = -r.dir; } return; } const sale = TREN.llega + TREN.entra + TREN.para;
     if (trenPara(r)) for (const u of p.u) if (u.w === 1 && !u.fuera && u.carga.length && Math.abs(u.x) < TREN.w / 2 + 0.3 && Math.abs(u.z) < 1.95) { let n = 0; const queda = []; for (const k of u.carga) if (k !== MEDICINA && r.carga[u.eq] < TREN.cupo) { r.carga[u.eq]++; n++; } else queda.push(k); if (n) { u.carga = queda; u.piensa = 0; di('sube', { u, v: n }); } }
-    if (antes < sale + TREN.sale && r.t >= sale + TREN.sale) { r.lado = r.dir; for (const e of [0, 1]) { r.cobro[e] += r.carga[e] * TREN.paga; r.carga[e] = 0; } }
-    for (const u of p.u) if (u.w === 1 && !u.fuera && r.cobro[u.eq] && Math.hypot(u.x - r.lado * TREN.x, u.z - (u.eq ? -1 : 1) * TREN.z) < 1.3) { const v = r.cobro[u.eq]; r.cobro[u.eq] = 0; abona(u, v); u.piensa = 0; di('gana', { u, v }); }
+    if (antes < sale + TREN.sale && r.t >= sale + TREN.sale) { r.lado = r.dir; for (const e of EQS) { r.cobro[e] += r.carga[e] * TREN.paga; r.carga[e] = 0; } }
+    for (const u of p.u) if (u.w === 1 && !u.fuera && r.cobro[u.eq] && Math.hypot(u.x - r.lado * TREN.x, u.z - lado(u.eq) * TREN.z) < 1.3) { const v = r.cobro[u.eq]; r.cobro[u.eq] = 0; abona(u, v); u.piensa = 0; di('gana', { u, v }); }
     if (r.t >= TREN.ciclo) { r.t -= TREN.ciclo; r.dir = -r.dir; }
   }
   /* Amazonía: el taller guarda uno de cada ingrediente por equipo; con los tres, prepara una medicina. Quien la recoja, la vende */
   function taller(dt, sigue) {
-    const r = p.retos[2]; for (const e of [0, 1]) if (r.hace[e] > 0) { r.hace[e] -= dt; if (r.hace[e] <= 0 && !sigue) { r.hace[e] = 0; r.hay[e] = 0; sembrar(2, 0, e ? -2.1 : 2.1, MEDICINA, { x: 0, z: 0 }); di('hecha', { u: p.u.find(u => u.eq === e), w: 2 }); } else r.hace[e] = Math.max(0.01, r.hace[e]); }
+    const r = p.retos[2]; for (const e of EQS) if (r.hace[e] > 0) { r.hace[e] -= dt; if (r.hace[e] <= 0 && !sigue) { r.hace[e] = 0; r.hay[e] = 0; sembrar(2, NE > 2 ? Math.sign(PUESTO[e].x) * 1.1 : 0, lado(e) * 2.1, MEDICINA, { x: 0, z: 0 }); di('hecha', { u: p.u.find(u => u.eq === e), w: 2 }); } else r.hace[e] = Math.max(0.01, r.hace[e]); }
     if (sigue) return;
     for (const u of p.u) if (u.w === 2 && !u.fuera && u.carga.length && !r.hace[u.eq] && Math.hypot(u.x, u.z) < TALLER.r) for (const k of u.carga.slice()) if (origen(k) === 2 && !(r.hay[u.eq] & 1 << k % 3)) { r.hay[u.eq] |= 1 << k % 3; u.carga = u.carga.slice(); u.carga.splice(u.carga.indexOf(k), 1); u.piensa = 0; di('aporta', { u, i: k }); if (r.hay[u.eq] === 7) r.hace[u.eq] = TALLER.seg; }
   }
   /* Al cerrar la batalla no se pierde lo que ya iba en el tren */
-  function liquidar() { const r = p.retos[1]; for (const e of [0, 1]) { p.marcador[e] += r.cobro[e] + r.carga[e] * TREN.paga; r.cobro[e] = r.carga[e] = 0; } p.liquidado = true; }
+  function liquidar() { const r = p.retos[1]; for (const e of EQS) { p.marcador[e] += r.cobro[e] + r.carga[e] * TREN.paga; r.cobro[e] = r.carga[e] = 0; } p.liquidado = true; }
   /* Reto de la región: lo cuenta quien manda. Avanza el equipo con más gente en el círculo; si hay empate, se detiene */
   function reto(w, dt) {
-    const r = p.retos[w]; if (r.pausa > 0) { r.pausa = Math.max(0, r.pausa - dt); return; } const en = p.u.filter(u => u.w === w && !u.fuera && Math.hypot(u.x, u.z) < RETO.r), a = en.filter(u => !u.eq).length, b = en.length - a;
-    if (a && a === b) return; if (!en.length) { r.v = Math.max(0, r.v - dt * 0.12); return; } const eq = a > b ? 0 : 1, n = Math.abs(a - b);
+    const r = p.retos[w]; if (r.pausa > 0) { r.pausa = Math.max(0, r.pausa - dt); return; } const en = p.u.filter(u => u.w === w && !u.fuera && Math.hypot(u.x, u.z) < RETO.r), c = EQS.map(e => en.filter(u => u.eq === e).length), a = Math.max(...c), eq = c.indexOf(a), b = Math.max(0, ...c.filter((_, e) => e !== eq));
+    if (a && a === b) return; if (!en.length) { r.v = Math.max(0, r.v - dt * 0.12); return; } const n = a - b;
     if (r.eq !== eq) { r.v -= dt * 0.5; if (r.v <= 0) { r.v = 0; r.eq = eq; } return; }
     r.v += dt * (0.55 + 0.45 * n) / RETO.seg; if (r.v < 1) return; r.v = 0; r.eq = -1; r.pausa = final ? 30 : RETO.descanso; const mios = p.u.filter(u => u.eq === eq && !u.fuera), u = en.find(activo) || en[0];
-    if (final) { if (p.vidaMax && p.gana === null) p.vida[1 - eq] = Math.max(1, p.vida[1 - eq] - DOMINA * p.vidaMax); }
+    if (final) { if (p.vidaMax && p.gana === null) EQS.forEach(e => { if (e !== eq && !caido(e)) p.vida[e] = Math.max(1, p.vida[e] - DOMINA * p.vidaMax); }); }
     else if (w === 0) for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.4, x = Math.cos(a) * 2.6, z = Math.sin(a) * 2.6; sembrar(w, x, z, Math.floor(azar() * 3), { x: 0, z: 0 }); }
     else { p.marcador[eq] += RETO.puntos; const h = en.filter(activo); h.forEach((o, i) => { const v = Math.floor(RETO.puntos / h.length) + (i < RETO.puntos % h.length ? 1 : 0); if (o.humano) p.propias += v; o.mia[0] += v; }); }
     di('reto', { u, r: w, w });
@@ -223,11 +230,11 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   /* Túneles. Se entra pisando la boca un instante; al salir hay que apartarse antes de volver a entrar */
   function adonde(u) { const a = destino(u); return a > 0 && u.w > 0 ? 0 : a; }   /* de una región a otra siempre se pasa por la base */
   function destino(u) {   /* plaza a la que quiere ir un personaje del juego, o −1 */
-    const L = resta() > 5 ? VIAJA[u.id] : null; if (!L) return -1;
+    const L = resta() > 5 ? VIAJA[u.rol] : null; if (!L) return -1;
     if (L.sigue !== undefined) { const H = p.u.filter(activo), o = H[u.s % H.length]; if (o && o.w >= 0 && o.w !== u.w && p.t - o.desde > L.sigue) return o.w; }
     if (L.sigue === undefined && u.carga.length >= 2 && resta() > 8 && u.carga.every(k => origen(k) === u.w)) { if (u.rumboA === undefined || u.rumboA === u.w) do u.rumboA = Math.floor(azar() * 4); while (u.rumboA === u.w); return u.rumboA; }
     return -1; }
-  function entrar(u, a, base) { const de = u.w, b = base ? { x: 0, z: PUESTO[u.eq].z + (u.eq ? 2.2 : -2.2) } : MUNDOS[a].bocas.find(q => q.a === de && (q.z > 0) === (u.z > 0)) || MUNDOS[a].bocas.find(q => q.a === de); di('entra', { u, w: de, a }); u.w = -1; u.va = { a, de, x: b.x, z: b.z, t: VIAJE }; u.vx = u.vz = u.gx = u.gz = 0; u.pisa = 0; u.meta = u.r = null; if (u.humano) p.viajes++; }
+  function entrar(u, a, base) { const de = u.w, b = base ? { x: PUESTO[u.eq].x, z: PUESTO[u.eq].z - 2.2 * lado(u.eq) } : MUNDOS[a].bocas.find(q => q.a === de && (q.z > 0) === (u.z > 0)) || MUNDOS[a].bocas.find(q => q.a === de); di('entra', { u, w: de, a }); u.w = -1; u.va = { a, de, x: b.x, z: b.z, t: VIAJE }; u.vx = u.vz = u.gx = u.gz = 0; u.pisa = 0; u.meta = u.r = null; if (u.humano) p.viajes++; }
   function viajar(u, dt) { const v = u.va; v.t -= dt; for (const k of ['espera', 'caro', 'fuerte', 'lento', 'rapido', 'visto', 'toque', 'mira', 'turbo']) u[k] = Math.max(0, (u[k] || 0) - dt);
     if (u.humano && v.t <= VIAJE / 2 && p.vista !== v.a) { p.vista = v.a; p.desde = p.t; } if (v.t <= VIAJE / 2 && !v.ya) { v.ya = true; u.desde = p.t; } if (v.t <= VIAJE / 2) { u.x = u.x0 = u.tx = v.x; u.z = u.z0 = u.tz = v.z; }
     if (v.t <= 0) { u.w = v.a; u.va = null; u.sale = true; u.piensa = 0.1; di('sale', { u, w: u.w, de: v.de }); } }
@@ -235,12 +242,13 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   /* Un paso fijo de 1/60 s. mando = { x, z } del estudiante */
   function paso(dt, mando) {
     if (p.fin) return; p.t += dt; p.quedan -= dt; const sigue = p.modo === 'sigue';
-    if (!sigue) for (let w = 0; w < 4; w++) if ((p.sale[w] -= dt) <= 0) { p.sale[w] = 0.95; if (p.productos.reduce((n, q) => n + (q.w === w), 0) < 9) brotar(w); }
+    if (!sigue) for (let w = 0; w < 4; w++) if ((p.sale[w] -= dt) <= 0) { p.sale[w] = NE > 2 ? 0.6 : 0.95; if (p.productos.reduce((n, q) => n + (q.w === w), 0) < (NE > 2 ? 13 : 9)) brotar(w); }
     p.productos.forEach(q => { q.t += dt; if (sigue) return; if (q.va) { const d = dist(q, q.va); if (q.va.fuera || q.va.w !== q.w || q.va.carga.length >= cupo(q.va) || d < 0.5) q.va = null; else { q.x += (q.va.x - q.x) / d * 8 * dt; q.z += (q.va.z - q.z) / d * 8 * dt; } } if (!q.va && !libre(q.x, q.z, -1, 0.2, q.w)) { q.x += (0.01 - q.x) * dt; q.z += (q.z > 0 ? 1 : -1) * dt * 2; } });
     tren(dt, sigue); taller(dt, sigue); if (!sigue) { reto(0, dt); if (!final) reto(3, dt); if (!continua && p.quedan < 0.8 && !p.liquidado) liquidar(); }
     if (!sigue) p.bombas = p.bombas.filter(b => (b.t -= dt) > 0 || estallar(b));
     if (p.solo && (p.solo.t -= dt) <= 0) p.solo = null; p.zonas = p.zonas.filter(o => (o.t -= dt) > 0); for (const o of p.zonas) for (const u of p.u) if (!u.fuera && u.w === o.w && dist(u, o) < o.r) { if (o.cura && u.eq === o.eq) u.energia = Math.min(u.max, u.energia + 26 * AGUANTE * dt); else if (!o.cura && u.eq !== o.eq) u.lento = Math.max(u.lento, 0.15); } p.barreras = p.barreras.filter(b => (b.t -= dt) > 0);
     for (const u of p.u) {
+      if (NE > 2 && caido(u.eq)) { if (u.w < 0) u.w = p.vista; u.va = null; u.fuera = 99; u.carga = []; continue; }
       if (u.fuera) { u.fuera -= dt; if (u.fuera <= 0) { u.fuera = 0; u.x = u.tx = u.sx; u.z = u.tz = PUESTO[u.eq].z; u.energia = u.max; u.tiros = CARGAS; u.vx = u.vz = u.gx = u.gz = 0; u.quieto = 9; di('vuelve', { u }); } continue; }
       if (u.va) { viajar(u, dt); continue; }
       if (u.regreso > 0 && (u.regreso -= dt) <= 0 && u.w > 0 && resta() > 2) { entrar(u, 0, true); continue; }   /* misión cumplida: vuelve a su puesto de la Costa */
@@ -250,6 +258,8 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
       else { u.piensa -= dt; const k = Math.floor(p.t * 8); if (u.piensa <= 0) { u.piensa = u.ia.reac * (0.8 + azar() * 0.4); pensar(u); u.rt = -1; } if (u.meta && k !== u.rt) { u.rt = k; u.r = rumbo(u, u.meta); } if (u.r) { const l = Math.hypot(u.r.x, u.r.z); if (l > 0.08) { mx = u.r.x / l; mz = u.r.z / l; } } }
       mover(u, mx, mz, dt); boca(u, dt);
     }
+    /* Mi equipo ya salió: la cámara acompaña a alguien que sigue en pie */
+    if (NE > 2 && caido(0)) { const m = p.mira; if (!m || m.fuera || m.w < 0 || caido(m.eq)) p.mira = p.u.filter(u => !u.fuera && u.w >= 0).sort((a, b) => (b.w === 0) - (a.w === 0) || a.id - b.id)[0] || m || null; if (p.mira && p.mira.w >= 0) p.vista = p.mira.w; }
     for (const q of p.paquetes) { const T = q.T, d = T.vel * dt; q.x += q.dx * d; q.z += q.dz * d; q.queda -= d; if (T.crece) q.r = T.radio + T.crece * (1 - q.queda / T.alcance);
       const acaba = () => { q.fin = true; di('cae', { w: q.w, x: q.x, z: q.z, tipo: q.tipo, r: q.r }); if (T.charco && !sigue) p.zonas.push({ id: p.prox++, w: q.w, x: q.x, z: q.z, r: 1.25, eq: q.eq, t: 3 }); };
       if (T.globo) { if (q.queda > 0) continue; for (const v of p.u) if (v.eq !== q.eq && !v.fuera && v.w === q.w && dist(v, q) < T.radio + R) recibe(v, q); acaba(); continue; }   /* solo golpea al caer */
@@ -259,7 +269,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
       if (!q.regresa && (muro || q.queda <= 0)) { if (T.vuelve) { q.regresa = true; q.dio = []; continue; } acaba(); continue; }
       const v = p.u.find(o => o.eq !== q.eq && !o.fuera && o.w === q.w && !q.dio.includes(o.id) && dist(o, q) < R + 0.12 + q.r); if (v) { recibe(v, q); if (T.atraviesa || T.vuelve) q.dio.push(v.id); else { q.fin = true; if (T.charco) acaba(); } } }
     p.paquetes = p.paquetes.filter(q => !q.fin);
-    for (let i = 0; i < 6; i++) for (let j = i + 1; j < 6; j++) { const a = p.u[i], b = p.u[j]; if (a.fuera || b.fuera || a.w < 0 || a.w !== b.w) continue; const d = dist(a, b) || 0.01;
+    for (let i = 0; i < p.u.length; i++) for (let j = i + 1; j < p.u.length; j++) { const a = p.u[i], b = p.u[j]; if (a.fuera || b.fuera || a.w < 0 || a.w !== b.w) continue; const d = dist(a, b) || 0.01;
       if (d < 0.86) { const k = (0.86 - d) * 0.25 / d, X = a.x - b.x, Z = a.z - b.z; for (const [q, s] of [[a, 1], [b, -1]]) { if (q.lejos || (sigue && !q.humano)) continue; const x = q.x + X * k * s, z = q.z + Z * k * s; if (libre(x, z, q.eq, R - 0.01, q.w)) { q.x = x; q.z = z; } } } }
     if (sigue) {   /* recoger y vender se siente al instante; quien manda lo confirma */
       const u = p.u[0]; for (const q of p.productos) if (q.tomado && p.t - q.tomado > 1.2) q.tomado = 0;
@@ -295,10 +305,10 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     for (const u of p.u) { const a = antes.u.find(o => o.s === u.s); if (!a) continue; const w = a.va ? a.va.a : a.w; u.w = w < 0 ? 0 : w; if (a.fuera) continue; u.x = u.x0 = u.tx = a.va ? a.va.x : a.x; u.z = u.z0 = u.tz = a.va ? a.va.z : a.z; u.sale = true; u.dx = a.dx; u.dz = a.dz; u.carga = a.carga.slice(); u.energia = Math.max(0.35, a.energia / a.max) * u.max; u.tiros = Math.max(3, a.tiros); u.regreso = a.regreso; }
     p.vista = p.u[0].w;
   }
-  p.decide = () => final && p.vidaMax > 0 && p.quedan <= p.vidaMax / VIDA * DECIDE;
+  p.decide = () => final && p.vidaMax > 0 && p.quedan <= previsto * DECIDE;
   /* Suma la vida extra que falte (los aciertos de un compañero pueden llegar un instante después) */
-  p.abonar = () => { if (!final || !p.vidaMax || p.gana !== null) return; [0, 1].forEach(e => { const L = p.u.filter(u => u.eq === e && (u.gente || u.humano)), b = L.length ? L.reduce((s, u) => s + (u.aporte || 0), 0) / L.length / 100 : BONO_JUEGO; if (b > p.bono[e] + 1e-6) { p.vida[e] += (b - p.bono[e]) * p.vidaMax; p.bono[e] = b; } }); };
-  return Object.assign(p, { red, paso, seVe: v => v.w === p.vista && seVe(v, 0), aqui: q => (q.en ?? q.w) === p.vista && !q.tomado, libre, rumbo, poder: () => poder(p.u[0]),
+  p.abonar = () => { if (!final || !p.vidaMax || p.gana !== null) return; EQS.forEach(e => { const L = p.u.filter(u => u.eq === e && (u.gente || u.humano)), b = L.length ? L.reduce((s, u) => s + (u.aporte || 0), 0) / L.length / 100 : BONO_JUEGO; if (b > p.bono[e] + 1e-6) { p.vida[e] += (b - p.bono[e]) * p.vidaMax; p.bono[e] = b; } }); };
+  return Object.assign(p, { red, paso, caido, decidir, seVe: v => v.w === p.vista && ((NE > 2 && caido(0)) || seVe(v, 0)), aqui: q => (q.en ?? q.w) === p.vista && !q.tomado, libre, rumbo, poder: () => poder(p.u[0]),
     item(id) { if (!(p.bolsa[id] > 0) || !usarItem(p.u[0], ITEMS.findIndex(x => x.id === id))) return false; p.bolsa[id]--; return true; }, lanzar: (x, z, hasta) => lanzar(p.u[0], x, z, hasta),
     /* sin apuntar: al rival más cercano; si no hay, hacia donde mira */
     lanzarSolo(mas = 0) { const u = p.u[0]; if (u.w < 0) return false; const v = blanco(u, 1.5); if (!v) return lanzar(u, u.dx, u.dz, mas); const t = dist(u, v) / TIPOS[u.tipo].tiro.vel * 0.6; return lanzar(u, v.x + v.vx * t - u.x, v.z + v.vz * t - u.z, dist(u, v) + mas); }, blanco: () => blanco(p.u[0]) });
