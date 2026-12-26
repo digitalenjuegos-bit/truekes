@@ -8,6 +8,8 @@
    · Propios de cada juego: juegos/<JUEGO.id>/{notas, ajustes, activa, curso_activo}
    ══════════════════════════════════════════════════════════════════════════ */
 
+import { repartir } from '../juego/equipos.js';
+const PERSONAJES = ['kora', 'tasa', 'arancel', 'infla', 'lia', 'oferto', 'nilo', 'mona', 'chispa', 'eco'];
 export const JUEGO = {
   id: 'truekes',                        /* minúsculas y guiones; nunca cambiarlo con notas guardadas */
   titulo: 'Truekes',
@@ -17,13 +19,23 @@ export const JUEGO = {
   palabraJugador: 'comerciante',
   palabraJugadores: 'comerciantes',
   tareas: true,
-  /* Sin sala en línea todavía: es un prototipo */
+  /* Sala en línea (base/sala.js): puntos = lo que vendió cada estudiante. La partida dura lo mismo para todos y termina con el reloj en cero */
+  sala: { orden: 'puntos', reloj: 'si', adelanto: 7000, rotulo: 'Vas', valor: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'), detalle: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'),
+    equipos: repartir,   /* equipos de tres: juntan a los estudiantes y el juego completa los lugares libres */
+    regla: 'La pregunta y la batalla salen a la vez para todos. Juegan en equipos de tres; los lugares libres los ocupan personajes del juego. Gana quien suma más puntos vendiendo antes de que el reloj llegue a cero. Lo que vendes fuera de su región vale doble. Cerca de los 3 minutos abre la tienda de ítems, 20 segundos para todos. La nota sale solo de los aciertos.',
+    /* Cada pregunta es un turno: leer y responder, y luego batalla. Al menos 40 s por turno */
+    duracion: (ajustes, preguntas) => { const a = ajustes || {}, min = Number(a.reloj); return min ? Math.max(min * 60, preguntas * 40) : Math.max(240, Math.min(1800, preguntas * ((Number(a.lectura) || 35) + 25) + (a.tienda === 'no' ? 0 : 20))); },
+    podio: { dir: 'juego/podio/', figuras: PERSONAJES.concat(...[1, 2, 3, 4, 5].map(c => PERSONAJES.map(p => p + '-' + c))),   /* «kora-2»: Kora con otro color */
+      nombres: { kora: 'Kora', tasa: 'Tasa', arancel: 'Don Arancel', infla: 'Infla', lia: 'Lía Demanda', oferto: 'Oferto', nilo: 'Nilo Ahorro', mona: 'Mona Polio', chispa: 'Chispa', eco: 'Eco' } } },
   metricas: [
     { clave: 'respuesta', etiqueta: 'Tiempo de respuesta', formato: 'tiempo', orden: 'asc' },   /* solo de los aciertos; nunca toca la nota */
     { clave: 'ventas', etiqueta: 'Ventas propias', formato: 'numero', orden: 'desc' }
   ],
   ajustesExtra: [
     { clave: 'velocidad', etiqueta: 'Velocidad de respuesta en el ranking (no afecta la nota)', opciones: [['60', 'Cuenta, máximo 60 s por pregunta'], ['90', 'Cuenta, máximo 90 s por pregunta'], ['120', 'Cuenta, máximo 2 min por pregunta'], ['180', 'Cuenta, máximo 3 min por pregunta'], ['no', 'No cuenta']], defecto: '90' },
+    { clave: 'reloj', etiqueta: 'Duración de la partida (el juego termina con el reloj en cero; las preguntas que falten se responden al final)', opciones: [['auto', 'Automática: tiempo de lectura más 25 s de batalla por pregunta'], ['5', '5 minutos'], ['8', '8 minutos'], ['10', '10 minutos'], ['12', '12 minutos'], ['15', '15 minutos'], ['20', '20 minutos']], defecto: 'auto' },
+    { clave: 'lectura', etiqueta: 'En la sala: tiempo para leer y responder cada pregunta (sale a la vez para todos)', opciones: [['25', '25 segundos'], ['35', '35 segundos'], ['45', '45 segundos'], ['60', '60 segundos']], defecto: '35' },
+    { clave: 'tienda', etiqueta: 'En la sala: tienda de ítems a los 3 minutos (pausa de 20 s para todos; no afecta la nota)', opciones: [['si', 'Sí'], ['no', 'No']], defecto: 'si' },
     { clave: 'rivales', etiqueta: 'Nivel de los rivales', opciones: [['suave', 'Suave'], ['normal', 'Normal'], ['dificil', 'Difícil']], defecto: 'normal' }
   ]
 };

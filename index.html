@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Truekes · Rivales del Mercado</title>
 <link rel="stylesheet" href="base/base.css">
+<link rel="stylesheet" href="base/podio.css">
 <link rel="stylesheet" href="juego/juego.css">
 <script type="importmap">{"imports":{
   "three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -22,19 +23,23 @@
 <div class="ev-overlay" id="tkComoCapa" hidden role="dialog" aria-modal="true"><div class="ev-card tk-como">
   <h2>CÓMO JUGAR</h2>
   <ol>
+    <li><b>Mira el reloj de arena:</b> la partida termina cuando llega a cero. Si te faltan preguntas, las respondes después, sin prisa. En la sala con tu curso, si sobra tiempo salen <b>preguntas adicionales</b>: dan poder y puntos, pero no cambian tu nota.</li>
     <li><b>Responde la pregunta.</b> Si aciertas, cargas tu poder. Si fallas, un rival carga el suyo.</li>
     <li><b>Recoge productos</b> en el centro de la plaza, hasta tres, y <b>véndelos en tu puesto</b>, abajo.</li>
-    <li><b>Recorre cuatro mundos:</b> Costa, Sierra, Amazonía y Galápagos. Cada uno tiene su plaza y sus productos.</li>
+    <li><b>El mercado tiene cuatro regiones:</b> Costa, Sierra, Amazonía y Galápagos. Cada una tiene su plaza y sus productos.</li>
     <li><b>Viaja por los túneles:</b> detente un momento sobre uno y sales en la región de su letrero. Lo que vendes <b>fuera de su región vale doble</b>.</li>
     <li><b>Mira la demanda:</b> en cada ronda un producto se vende al doble.</li>
     <li><b>Lanza paquetes</b> a los rivales. Si uno se queda sin energía, suelta lo que lleva y vuelve a su puesto.</li>
     <li><b>Escóndete entre las plantas:</b> ahí no te ven mientras no lances.</li>
+    <li><b>En la sala con tu curso juegan en equipos de tres:</b> tus compañeros llevan su nombre sobre fondo claro; los lugares libres los ocupan personajes del juego.</li>
+    <li><b>Tienda, solo en la sala:</b> cerca de los 3 minutos la batalla se detiene 20 segundos para todos. Tienes una moneda por cada punto vendido y dos por cada acierto. Los ítems son caros, hay <b>pocas unidades para tu equipo</b> y puedes llevar hasta dos: piensa bien en qué gastar. Gastarlas no te quita puntos ni cambia tu nota.</li>
   </ol>
   <table class="tk-teclas"><tr><th></th><th>Computadora</th><th>Celular</th></tr>
     <tr><td>Moverte</td><td>W A S D o flechas</td><td>Palanca izquierda</td></tr>
     <tr><td>Lanzar apuntando</td><td>Clic con el mouse</td><td>Arrastra el botón rojo y suelta</td></tr>
     <tr><td>Lanzar al más cercano</td><td>Espacio</td><td>Toca el botón rojo</td></tr>
-    <tr><td>Usar tu poder</td><td>E</td><td>Botón amarillo</td></tr></table>
+    <tr><td>Usar tu poder</td><td>E</td><td>Botón amarillo</td></tr>
+    <tr><td>Usar tus ítems</td><td>1 y 2</td><td>Botones sobre el rojo</td></tr></table>
   <p>Tu nota sale solo de tus aciertos. Las ventas sirven para el ranking.</p>
   <div class="ev-row"><button class="ev-btn azul" id="tkComoCerrar" type="button">ENTENDIDO</button></div>
 </div></div>
@@ -42,17 +47,18 @@
 <main id="juego" hidden>
   <div id="tkNombres" aria-hidden="true"></div>
   <div class="tk-marca mia"><img id="tkIco0" alt=""><b id="tkP0">0</b><small>TU EQUIPO</small></div>
-  <div class="tk-centro"><b id="tkReloj">0:00</b><span id="tkDem"></span><em id="tkDonde" hidden></em></div>
+  <div class="tk-arenita" id="tkArenita"></div>
+  <div class="tk-centro"><span id="tkDem"></span><em id="tkDonde" hidden></em></div>
   <div class="tk-marca suya"><small>RIVALES</small><b id="tkP1">0</b><img id="tkIco1" alt=""></div>
-  <div class="tk-lado"><span id="tkPreg"></span><button id="tkMudo" type="button" aria-label="Sonido"></button><button id="tkPausa" type="button" aria-label="Pausa">⏸</button></div>
+  <div class="tk-lado"><span id="tkMon" hidden></span><span id="tkPreg"></span><button id="tkMudo" type="button" aria-label="Sonido"></button><button id="tkPausa" type="button" aria-label="Pausa">⏸</button></div>
   <div class="tk-gran" id="tkGran" aria-live="polite"></div>
   <div class="tk-flota" id="tkFlota" aria-hidden="true"></div>
   <div class="tk-versus" id="tkVersus" hidden></div>
   <div class="tk-palanca" id="tkMover"><i></i></div>
   <div class="tk-boton tirar" id="tkTirar"><i></i><span>LANZAR</span></div>
+  <div class="tk-items" id="tkItems"></div>
   <button class="tk-boton poder" id="tkPoder" type="button"><i>⚡</i><span id="tkPoderN">PODER</span><em id="tkPoderC"></em></button>
   <div class="tk-paso" id="tkPaso" hidden aria-hidden="true"><b></b></div>
-  <div class="tk-mapa" id="tkMapa" hidden aria-live="polite"></div>
   <div class="ev-overlay" id="tkCapa" hidden><div class="ev-card tk-card" id="tkCard"></div></div>
 </main>
 <div id="final"></div>

@@ -1,0 +1,32 @@
+/* La tienda del mercado: solo en la sala en línea. Sin pantalla ni red (se prueba con node qa/tienda-test.mjs).
+   Cerca de los 3 minutos, entre dos turnos, la batalla se detiene para todos a la vez y cada estudiante canjea monedas por ítems.
+   Monedas = lo que lleva vendido + 2 por cada acierto. Gastarlas no le quita puntos del podio, y nada de esto toca la nota.
+   Los ítems se usan en las batallas que siguen y se gastan: máximo dos por estudiante.
+   Hay pocas unidades y las comparte cada equipo de tres (stock): cada unidad se reserva en sala/arena/<n>/t/<equipo>/<ítem>/<unidad>,
+   y Firebase acepta solo a la primera persona. Los rivales tienen las mismas, así nadie pierde por el internet del otro equipo. */
+export const SEGUNDOS = 20, MINUTO = 180, CUPO_ITEMS = 2, POR_ACIERTO = 2;
+/* El orden viaja por la red (red.js): agregar solo al final */
+export const ITEMS = [
+  { id: 'burbuja', nombre: 'Burbuja especulativa', precio: 16, stock: 1, color: '#ff6fc4', desc: 'Crece y estalla: los rivales cercanos sueltan todo lo que llevan', eco: 'Cuando una burbuja estalla, muchos pierden lo que tenían.' },
+  { id: 'choque', nombre: 'Choque de oferta', precio: 24, stock: 1, color: '#ff8a1c', potente: true, desc: 'Llueven cajas: golpe muy fuerte a los rivales cercanos', eco: 'Un choque de oferta golpea a todo el mercado a la vez.' },
+  { id: 'dron', nombre: 'Dron exportador', precio: 10, stock: 2, color: '#2fb8ff', desc: 'Vende al instante lo que llevas, a 3 puntos por producto', eco: 'Exportar abre un mercado más grande.' },
+  { id: 'cosecha', nombre: 'Cosecha récord', precio: 12, stock: 1, color: '#f2b51c', desc: 'Aparecen a tu alrededor seis productos que valen doble', eco: 'Una buena cosecha aumenta la oferta.' },
+  { id: 'seguro', nombre: 'Seguro total', precio: 10, stock: 2, color: '#5b7cff', desc: 'Energía completa y un escudo enorme', eco: 'Un seguro protege de pérdidas inesperadas.' },
+  { id: 'turbo', nombre: 'Turbo productividad', precio: 14, stock: 1, color: '#25c97a', desc: '10 segundos más veloz, con lanzamientos rápidos y más fuertes', eco: 'Con más productividad se hace más en el mismo tiempo.' }
+];
+export const cual = id => ITEMS.findIndex(x => x.id === id);
+export const monedas = (vendido, aciertos, gastado) => Math.max(0, Math.floor(vendido + aciertos * POR_ACIERTO - gastado));
+/* ¿Puede llevárselo? '' = sí; si no, el motivo que se muestra. quedan = unidades que le quedan a su equipo */
+export function motivo(it, tengo, comprados, quedan) {
+  if (quedan <= 0) return 'Agotado'; if (Object.values(comprados).reduce((a, b) => a + b, 0) >= CUPO_ITEMS) return 'Ya llevas dos';
+  return tengo < it.precio ? 'Te faltan ' + (it.precio - tengo) : '';
+}
+/* Turnos de la sala según el reloj común: n turnos iguales y, entre dos de ellos, la tienda (antes del turno `ks`) */
+export function plan(dura, preguntas, lectura, con = true) {
+  const arma = T => { const n = Math.max(preguntas, Math.floor((dura - T) / (lectura + 25)), 1), c = (dura - T) / n; return { n, c, T, lee: Math.min(lectura, c - 15), ks: -1 }; };
+  const p = arma(SEGUNDOS); if (!con || p.n < 2 || dura < 200) return arma(0); p.ks = Math.max(1, Math.min(p.n - 1, Math.round(MINUTO / p.c))); return p;
+}
+export function momento(p, t) {   /* t = segundos desde la salida */
+  t = Math.max(0, t); const ini = p.ks * p.c; if (p.ks > 0 && t >= ini) { if (t < ini + p.T) return { k: p.ks, tienda: true, batalla: false, falta: ini + p.T - t }; t -= p.T; }
+  const k = Math.min(p.n - 1, Math.floor(t / p.c + 1e-9)), en = t - k * p.c; return { k, tienda: false, batalla: en >= p.lee, falta: Math.max(0, en < p.lee ? p.lee - en : p.c - en) };
+}

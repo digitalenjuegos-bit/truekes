@@ -5,6 +5,7 @@ export const CON_EFK = ['kora', 'tasa', 'chispa', 'arancel', 'infla', 'lia', 'of
 const guion = src => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('no llegó ' + src)); document.head.append(s); });
 /* el saco de Oferto vuela en arco */
 const altura = q => 0.78 + (q.T.globo ? Math.sin(Math.max(0, Math.min(1, 1 - q.queda / q.total)) * Math.PI) * 2.2 : 0);
+const ITEM = ['burbuja', 'choque', 'dron', 'cosecha', 'seguro', 'turbo'].map(k => 'item_' + k).concat(['abre', 'halo', 'fuerte', 'compra', 'polvo'].map(k => 'tienda_' + k));
 export async function crearEfk(renderer, camera, quieto = () => true) {
   try {
     if (!window.effekseer) await guion(AQUI + 'effekseer.min.js'); const E = window.effekseer;
@@ -12,7 +13,7 @@ export async function crearEfk(renderer, camera, quieto = () => true) {
     do await new Promise(r => setTimeout(r, 60)); while (!quieto());   /* arrancar traba ~0,16 s: nunca en plena batalla */
     const c = E.createContext(); c.init(renderer.getContext(), { instanceMaxCount: 3000, squareMaxCount: 3000 }); c.setRestorationOfStatesFlag(false);
     const F = {}, aire = () => new Promise(r => setTimeout(r, 34));   /* de uno en uno, para no trabar la partida */
-    for (const k of CON_EFK) for (const p of PARTES) { await aire(); await new Promise((ok, mal) => { const n = p + '_' + k; F[n] = c.loadEffect(AQUI + n + '.efk', 1, ok, (r, q) => mal(new Error(n + ' ' + r + ' ' + q))); }); }
+    for (const n of CON_EFK.flatMap(k => PARTES.map(p => p + '_' + k)).concat(ITEM)) { await aire(); await new Promise((ok, mal) => { F[n] = c.loadEffect(AQUI + n + '.efk', 1, ok, (r, q) => mal(new Error(n + ' ' + r + ' ' + q))); }); }
     const tiros = new Map(); let sueltos = [];
     const api = {
       tiene: k => CON_EFK.includes(k),
@@ -20,7 +21,7 @@ export async function crearEfk(renderer, camera, quieto = () => true) {
       /* la ráfaga acompaña a cada paquete; al desaparecer el paquete deja de brotar y se apaga sola */
       siguen(L) { const ya = new Set(); for (const q of L) { if (!api.tiene(q.tipo)) continue; ya.add(q.id); const y = altura(q); let h = tiros.get(q.id); if (!h) { h = c.play(F['tiro_' + q.tipo], q.x, y, q.z); if (!h) continue; tiros.set(q.id, h); } h.setLocation(q.x, y, q.z); if (q.T.crece) { const g = Math.max(0.6, Math.min(1.5, q.r * 2)); h.setScale(g, g, g); } h.setRotation(0, Math.atan2(q.dx, q.dz), 0); } for (const [k, h] of tiros) if (!ya.has(k)) { h.stopRoot(); tiros.delete(k); } },
       limpiar() { c.stopAll(); tiros.clear(); sueltos = []; },
-      cuadro(dt) { if (dt > 0) c.update(Math.min(4, dt * 60)); c.setProjectionMatrix(camera.projectionMatrix.elements); c.setCameraMatrix(camera.matrixWorldInverse.elements); renderer.resetState(); c.draw(); renderer.resetState(); },
+      cuadro(dt, camara = camera) { if (dt > 0) c.update(Math.min(4, dt * 60)); c.setProjectionMatrix(camara.projectionMatrix.elements); c.setCameraMatrix(camara.matrixWorldInverse.elements); renderer.resetState(); c.draw(); renderer.resetState(); },
       get libres() { return c.getRestInstancesCount(); }, get ms() { return [c.getUpdateTime(), c.getDrawTime()]; }
     }; return api;
   } catch (e) { console.warn('Effekseer no disponible:', e && e.message); return null; }
