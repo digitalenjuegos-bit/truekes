@@ -218,3 +218,14 @@ body:has(#tkGuia:not([hidden])) .tk-equipo { visibility: hidden; }
 @media (max-height: 460px) { .tk-plan { left: 58px; bottom: 6px; width: min(620px, calc(100vw - 70px)); max-height: calc(100dvh - 12px); padding: 8px 12px; } .tk-plan .zonas { grid-template-columns: repeat(4,1fr); } .tk-plan .msjs { grid-template-columns: repeat(4,1fr); } .tk-plan > p { display: none; } }
 @media (prefers-reduced-motion: reduce) { .tk-voces p { animation: none; } }
 @media (max-width: 900px) and (orientation: portrait), (max-width: 620px) { #juego:has(.tk-planb:not([hidden])) .tk-nota.motivo { left: 58px; transform: none; max-width: calc(100vw - 64px); } }
+/* Noticia del mercado: bajo el reloj, con su cuenta atrás. Lo demás que sale ahí baja un renglón mientras dura */
+#tkNoti { position: absolute; top: 60px; left: 50%; transform: translateX(-50%); width: max-content; max-width: min(420px, 60vw); padding: 4px 14px 9px; border-radius: 12px; background: #fff6e4; color: var(--noche); text-align: center; pointer-events: none; overflow: hidden; box-shadow: 0 4px 0 rgba(20,30,60,.35); z-index: 3; --c: #0c8f4e; animation: tk-noti .45s ease-out; } #tkNoti[hidden] { display: none; } #tkNoti.baja { --c: #c2364f; }
+@keyframes tk-noti { from { transform: translate(-50%, -14px) scale(.8); opacity: 0; } }
+#tkNoti b { display: block; font-size: 13px; font-weight: 900; line-height: 1.15; } #tkNoti p { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 0; font-size: 15px; font-weight: 900; white-space: nowrap; } #tkNoti span, #tkNoti strong { color: var(--c); } #tkNoti img { width: 25px; height: 25px; object-fit: contain; } #tkNoti em { font-style: normal; font-variant-numeric: tabular-nums; min-width: 34px; }
+#tkNoti i { position: absolute; left: 0; bottom: 0; height: 5px; width: var(--q, 100%); background: var(--c); }
+.con-noticia #tkDem, .en-tienda #tkNoti, .batalla-final #tkNoti { visibility: hidden; }
+.con-noticia .tk-equipo, .con-noticia .tk-guia { margin-top: 56px; } .con-noticia .tk-gran.chico { top: 186px; }
+@media (max-width: 700px), (max-height: 460px) { #tkNoti b { display: none; } #tkNoti { padding: 2px 9px 7px; } #tkNoti p { font-size: 13px; gap: 3px; } #tkNoti img { width: 20px; height: 20px; } .con-noticia .tk-equipo, .con-noticia .tk-guia { margin-top: 34px; } .con-noticia .tk-gran.chico { top: 156px; } }
+@media (max-width: 620px) and (orientation: portrait) { #tkNoti { top: 150px; } .con-noticia .tk-gran.chico { top: 264px; } }
+@media (max-height: 460px) { #tkNoti { top: 44px; } .con-noticia .tk-gran.chico { top: 122px; } }
+@media (prefers-reduced-motion: reduce) { #tkNoti { animation: none; } }

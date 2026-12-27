@@ -22,6 +22,7 @@ import { alinear, azarDe, leerLugar } from './equipos.js';
 import { crearRed } from './red.js';
 import { ITEMS, CUPO_ITEMS, plan, ajustar, inicioFinal, momento, motivo, monedas } from './tienda.js';
 import { crearPlan } from './plan.js';
+import { programa, quedaNoticia } from './noticias.js';
 import { entrarSala, salidaComun, avisoCerrada, personajePrevio, salaPara } from '../base/sala.js';
 import { tableroSala, tarjetaSala } from '../base/sala-hud.js';
 import { podioEnJuego } from '../base/podio.js';
@@ -56,6 +57,22 @@ const arenita = crearArenita($('tkArenita')), quedaS = () => Math.max(0, comun ?
    preguntas, salen adicionales del mismo banco, sin repetir: dan poder y puntos, nunca nota. */
 const LLEGA = 7.5;   /* segundos comunes para la llegada en helicóptero, antes de la primera pregunta */
 const LECTURA = Number(sesion.ajustes.lectura) || 20; let elPlan = null; const PLAN = () => (elPlan && elPlan.de === DURA ? elPlan : (elPlan = Object.assign(ajustar(plan(DURA0 || DURA, N, LECTURA, sesion.ajustes.tienda !== 'no', Number(sesion.ajustes.batalla) || 60, comun ? sala.final || 0 : 0), DURA), { de: DURA, entra: 0 }), elPlan.entra = comun && elPlan.c - elPlan.lee >= LLEGA + 15 ? LLEGA : 0, elPlan)), turnos = () => PLAN().n;
+/* Noticia del mercado de este momento: la decide el reloj común, así que sale igual en todas las pantallas */
+let prog = null, notiYa = null;
+function noticias() {
+  if (!P) return; let n = null, q = 0;
+  if (comun && !st.agotado && !enFinal && st.fase === 'arena' && sesion.ajustes.noticias !== 'no') {
+    if (!prog || prog.de !== sala.id) prog = { de: sala.id, l: programa(plan(DURA0 || DURA, N, LECTURA, sesion.ajustes.tienda !== 'no', Number(sesion.ajustes.batalla) || 60, sala.final || 0), azarDe(sala.id + 'n')) };
+    const T = turno(); if (T.k < turnos() - 1 && prog.l[T.k]) { q = quedaNoticia(T, PLAN()); if (q) n = prog.l[T.k]; }
+  }
+  P.noticia = n; const c = $('tkNoti'); if (n !== notiYa) {
+    const antes = notiYa; notiYa = n; c.hidden = !n; document.body.classList.toggle('con-noticia', !!n);
+    if (n) { const sube = n.por > 0; c.className = sube ? 'sube' : 'baja'; c.children[0].textContent = n.titulo; c.children[1].replaceChildren(el('span', null, sube ? '▲' : '▼'), ...n.k.map(k => foto(FOTOS[PRODUCTOS[k].id] || '')), el('strong', null, sube ? '×' + n.por : 'vale 1'), el('em'));
+      if (cuenta <= 0) { gran(n.titulo.toUpperCase(), n.causa + ' ' + (sube ? 'Se vende' + (n.k.length > 1 ? 'n' : '') + ' al ' + (n.por === 3 ? 'triple' : 'doble') + ': ' : 'Bajan de precio: ') + n.k.map(k => PRODUCTOS[k].nombre.toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' y $1') + (sube ? '.' : '. Busca otros.'), null, 5200); $('tkGran').classList.add('chico'); sonar.item(sube ? 'cosecha' : 'choque', 0.8); }
+    } else if (antes && st.fase === 'arena') sonar.nada();
+  }
+  if (n) { const e = c.querySelector('em'), t = Math.ceil(q) + ' s'; if (e.textContent !== t) e.textContent = t; c.lastElementChild.style.setProperty('--q', Math.min(100, q / 40 * 100) + '%'); }
+}
 let yaListos = ''; const turno = () => momento(PLAN(), DURA - quedaS(), yaListos);
 let turnoYa = '';
 function ritmo() {
@@ -360,7 +377,7 @@ function cuadro(now) {
       else { acum += dt; let n = 0; if (compartida && red) red.tic(); while (acum >= PASO && n++ < 8 && !P.fin) { acum -= PASO; st.tiempoMs += PASO * 1000; P.paso(PASO, mando()); correMision(PASO); if (raton.baja) disparaRaton(); } if (n > 8) acum = 0; alfa = Math.min(1, acum / PASO); if (P.vista !== vista) cambiarPlaza(); sucesos(); const s = Math.ceil(P.quedan); if (s !== cuadro.s) { cuadro.s = s; if (s <= 5 && s > 0 && !ultima()) sonar.cuenta(); } if (P.fin) acabarRonda(); }
     } else if (!pausado && !mirando && !cerrada && st.fase === 'entre') { quedaFin -= dt; if (quedaFin <= 0) { st.fase = 'pasa'; siguiente(); } }
     const p3 = E3 && st.fase === 'tienda' && !capa.hidden ? E3.tienda() : null; if (p3 && p3.activo) p3.cuadro(dt); else if (cine) { if (!E3.cineCuadro(pausado ? 0 : dt)) finCine(); } else if (E3) { E3.render(P, now / 1000, pausado ? 0 : dt, { alfa, apunta: apunta() }); colocar(); }
-    if (now - refresco > 90) { guiar(now); refresco = now; if (vistaSala !== igualar.de) { igualar.de = vistaSala; igualar(); } avisoEquipo(); tablero(); if (enFinal) { verVida(); avisosFinal(); } else verFalta(); }
+    if (now - refresco > 90) { if (notiYa || (st.fase === 'arena' && !presentando)) noticias(); guiar(now); refresco = now; if (vistaSala !== igualar.de) { igualar.de = vistaSala; igualar(); } avisoEquipo(); tablero(); if (enFinal) { verVida(); avisosFinal(); } else verFalta(); }
   }
   if (!terminado) requestAnimationFrame(cuadro);
 }
@@ -501,7 +518,7 @@ if (comun && !sala.salida && !cerrada && quedaS() > 0 && !lugarMio()) { abrir(''
 if (comun && !sesion.prueba && !sala.salida && quedaS() <= 0) yaTermino();   /* el reloj ya llegó a cero, aunque la página del docente aún no lo marque */
 listo = true; if (comun) st.fase = 'pregunta', st.qPos = null, capa.hidden = true; vigilar(); if (cerrada || terminado) { /* se acabó la clase mientras esperaba */ } else if (comun && !st.agotado) { /* la conduce ritmo() */ } else { if (st.fase !== 'pregunta') preparar(); if (!st.agotado && (st.fase === 'arena' || st.fase === 'listo')) empezarRonda(); else if (E3 && !st.agotado && !st.rondas && !respondidas.size) { st.fase = 'llega'; st.mundo = 0; preparar(); for (let i = 0; i < 16 && !llegar() && !E3.cineCalma(); i++) await new Promise(r => setTimeout(r, 150)); if (!llego) siguiente(); } else siguiente(); }
 if (E3) { const sigue = () => { if (terminado || (st.fase === 'arena' && !presentando) || !capa.childElementCount) return void setTimeout(sigue, 900); if (E3.calentar()) setTimeout(sigue, 500); else E3.conEfk(() => terminado || st.fase !== 'arena'); }; setTimeout(sigue, 1200); }   /* prepara las otras plazas fuera de la partida */
-window.__tk = { probarHuida(g) { enFinal = true; st.gana = g; st.fase = 'entre'; huir(); }, get sala() { return sala; }, get queda() { return quedaS(); }, get DURA() { return DURA; }, set DURA(v) { DURA = v; }, st, sesion, respondidas, E3, get P() { return P; }, get red() { return red; }, get compartida() { return compartida; }, get mio() { return lugarMio(); }, get vistos() { return vistaSala ? vistaSala.jugadores.length : 0; }, turno, get plan() { return PLAN(); }, get monedas() { return misMonedas(); }, usarItem, get cuenta() { return presentando ? 9 : cuenta; }, get terminado() { return terminado; } };   /* solo para pruebas */
+window.__tk = { get noticias() { return prog && prog.l; }, noticia: () => notiYa, probarHuida(g) { enFinal = true; st.gana = g; st.fase = 'entre'; huir(); }, get sala() { return sala; }, get queda() { return quedaS(); }, get DURA() { return DURA; }, set DURA(v) { DURA = v; }, st, sesion, respondidas, E3, get P() { return P; }, get red() { return red; }, get compartida() { return compartida; }, get mio() { return lugarMio(); }, get vistos() { return vistaSala ? vistaSala.jugadores.length : 0; }, turno, get plan() { return PLAN(); }, get monedas() { return misMonedas(); }, usarItem, get cuenta() { return presentando ? 9 : cuenta; }, get terminado() { return terminado; } };   /* solo para pruebas */
 
 /* Celular: durante la batalla, dos dedos (palanca y botón) no deben ampliar la página */
 const meta = document.querySelector('meta[name=viewport]'), VISTA = meta.content;
