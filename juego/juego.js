@@ -13,7 +13,7 @@ import { crearCelebracion } from './celebrar.js';
 import { sonar, musica, alternarMudo, estaMudo } from './sonido.js';
 import { VIDA, ACIERTOS, MISION, DOMINA, CARGADO, crearPartida, sortear, segundosPorRonda, TIPOS, CARGAS, cupo } from './partida.js';
 import { PUESTOS, avance, nivelDe, parte, premioRacha } from './crece.js';
-import { MISIONES, EXPERTAS, MUNDOS, PRODUCTOS, RETOS, RETO, TREN, trenPara, MEDICINA, origen } from './mundos.js';
+import { MISIONES, EXPERTAS, MUNDOS, PRODUCTOS, RETOS, RETO, TREN, trenPara, MEDICINA, origen, LETREROS } from './mundos.js';
 import { crearEscena, EQUIPO } from './escena.js';
 import { crearArenita } from './arenita.js';
 import { JUEGO } from '../base/config.js';
@@ -231,7 +231,7 @@ function sucesos() {
   for (const e of P.eventos.splice(0)) { const u = e.u, yo = u && u.humano, aqui = e.w === P.vista; if (E3 && aqui) E3.suceso(e); pasos(e); if (!aqui && e.k !== 'vender' && !yo) continue;   /* lo de otras plazas no se ve ni se oye */
     if (e.k === 'tomar' && yo) { sonar.tomar(); st.juntos = (st.juntos || 0) + 1; if (st.juntos === COLECCION) { gran('¡' + st.juntos + ' OBJETOS!', '+1 punto adicional para el ranking', null, 2400); $('tkGran').classList.add('chico'); sonar.vender(4); guardar(); } verColeccion(); } else if (e.k === 'lanzar') { const a = oye(u); if (e.hasta >= CARGADO) { if (E3 && aqui) E3.cargado(u.x, u.z, u.dx, u.dz); sonar.sube ? sonar.sube(a) : sonar.carga(a); } if (a > 0.08) sonar.lanzar(u.tipo, a); } else if (e.k === 'cae') { const a = cerca(e.x, e.z) * 0.6; if (a > 0.1) sonar.cae(e.tipo, a); } else if (e.k === 'vuelve') { if (yo) sonar.vuelve(); } else if (e.k === 'toque' && (yo || e.por.humano)) { sonar.choque(e.por.tipo); flota(e.x, 1.6, e.z, '-' + e.dano, yo); }
     else if (e.k === 'vender') { if (aqui) (u.eq ? sonar.rival : () => sonar.vender(e.n))(); const m = document.querySelector(u.eq ? '.tk-marca.suya' : '.tk-marca.mia'); m.classList.remove('sube'); void m.offsetWidth; m.classList.add('sube'); if (aqui) flota(u.x, 2, u.z, '+' + e.v + (yo && e.x ? ' ¡de otra región!' : ''), u.eq === 1); }
-    else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), enFinal ? 'Busca a los rivales' : e.w ? 'Misión: ' + RETOS[e.w].nombre : u.carga.length ? 'Lo que traes vale doble aquí. Luego elige otra región' : porHacer(), null, 2200); $('tkGran').classList.add('chico'); } }
+    else if (e.k === 'entra') { if (yo) { tapar(e.a); soltarRaton(); } sonar.entra(yo ? 1 : cerca(u.x, u.z) * 0.4); } else if (e.k === 'sale') { sonar.sale(yo ? 1 : cerca(u.x, u.z) * 0.4); if (yo) { gran(MUNDOS[e.w].nombre.toUpperCase(), enFinal ? 'Busca a los rivales' : e.w ? (hechasYa()[e.w] ? 'Ya cumpliste la misión de aquí' : 'Lee los letreros con ! para saber tu misión') : u.carga.length ? 'Lo que traes vale doble aquí. Luego elige otra región' : porHacer(), null, 2200); $('tkGran').classList.add('chico'); } }
     else if (e.k === 'sube') { sonar.carga(yo ? 1 : 0.4); flota(u.x, 2, 0, '+' + e.v + ' al tren', u.eq === 1); }
     else if (e.k === 'gana') { (u.eq ? sonar.rival : () => sonar.vender(4))(); if (yo) { gran(RETOS[1].logro, '+' + e.v + ' puntos. ' + RETOS[1].eco, null, 2600); $('tkGran').classList.add('chico'); } else flota(u.x, 2, u.z, '+' + e.v + ' del tren', u.eq === 1); }
     else if (e.k === 'aporta') { sonar.mezcla(yo ? 1 : 0.35); flota(u.x, 2, u.z, '+ ' + PRODUCTOS[e.i].nombre, u.eq === 1); }
@@ -246,16 +246,26 @@ function sucesos() {
 /* Al entrar en un túnel: se tapa la pantalla con el color del destino y, a mitad del viaje, cambia la plaza */
 let vista = -1;
 const donde = () => { const m = MUNDOS[P ? P.vista : st.mundo], d = $('tkDonde'); d.textContent = m.nombre; d.style.setProperty('--c', m.color); d.hidden = !st.tipo; };
-function cambiarPlaza() { vista = P.vista; if (E3) { E3.mundo(vista); E3.llega(P.u[0]); } donde(); verMisiones(); guiar(); }
-/* Qué hacer en esta región, con la instrucción completa. Sale al llegar, al abrirse la ronda experta y con el botón ? */
-let guiaT = 0, guiada = '';
-function guiar(seg = 9) {
-  const g = $('tkGuia'), a = P ? P.vista : 0; if (enFinal || st.fase !== 'arena' || !P) { g.hidden = true; return; } const ex = expertas(), ya = hechasYa()[a], faltan = [1, 2, 3, 0].filter(x => !hechasYa()[x]).map(x => MUNDOS[x].nombre); g.style.setProperty('--c', MUNDOS[a].color);
-  if (ya) g.replaceChildren(el('b', null, '✓ Ya cumpliste la misión de ' + MUNDOS[a].nombre), el('p', null, faltan.length ? 'Te falta: ' + faltan.join(', ') + '. Viaja por los túneles.' : 'Las cumpliste todas. Vende y prepárate para la batalla final.'));
-  else { const l = el('ol'); metas()[a].forEach((q, k) => { const v = paso_(a, k), i = el('li', v >= q[1] ? 'ok' : ''); i.append(el('b', null, COLAB.includes(q[0]) ? '👥 En equipo: ' : 'Tú: '), el('span', null, q[3]), el('em', null, v >= q[1] ? '✓' : v + ' de ' + q[1])); l.append(i); }); g.replaceChildren(el('b', null, (ex ? '★ Misión experta: ' : 'Tu misión en ') + MUNDOS[a].nombre), l, el('small', null, ex ? 'Premio: +5 puntos y +' + MISION + ' % de vida para la batalla final' : 'Al cumplir las cuatro regiones ganas 10 puntos y se abren las expertas')); }
-  g.hidden = false; guiaT = performance.now() + seg * 1000; guiada = a + (ex ? 'x' : '');
+function cambiarPlaza() { vista = P.vista; if (E3) { E3.mundo(vista); E3.llega(P.u[0]); } donde(); verMisiones(); }
+/* Las misiones se leen en los letreros del mapa: al acercarse sale el paso que dice ese letrero y al alejarse se va. El botón ? (o M) abre la lista con lo que falta */
+let guiaT = 0, leyendo = null, desdeA = 0;
+const cercaDe = r => { const u = P.u[0]; if (u.fuera || u.va || u.w !== P.vista) return null; const c = LETREROS[P.vista].map(l => [Math.hypot(l.x - u.x, l.z - u.z), l.k]).sort((a, b) => a[0] - b[0])[0]; return c[0] < r ? c[1] : null; };
+function letreroTexto(a, k) {
+  const q = metas()[a][k], ya = hechasYa()[a], v = ya ? q[1] : paso_(a, k), ex = expertas(), listo = v >= q[1];
+  return [el('b', null, (ex ? '★ Experta en ' : 'Misión en ') + MUNDOS[a].nombre + ' · paso ' + (k + 1) + ' de 2'), el('p'), el('em', listo ? 'ok' : '', listo ? '✓ Cumplido' : 'Llevas ' + v + ' de ' + q[1])].map((n, i) => { if (i === 1) n.textContent = q[3]; return n; });
 }
-$('tkQue').addEventListener('click', e => { $('tkGuia').hidden ? guiar(14) : $('tkGuia').hidden = true; e.currentTarget.blur(); });
+function listaTexto() {
+  const l = el('ul'), m = hechasYa(), ex = expertas(); REG.forEach(a => { const i = el('li', m[a] ? 'ok' : ''); i.style.setProperty('--c', MUNDOS[a].color); i.append(el('b', null, (m[a] ? '✓ ' : '☐ ') + MUNDOS[a].nombre)); if (!m[a]) metas()[a].forEach((q, k) => { const v = paso_(a, k); i.append(el('span', v >= q[1] ? 'ok' : '', (v >= q[1] ? '✓ ' : '') + (COLAB.includes(q[0]) ? '👥 ' : '') + q[2] + ' ' + v + '/' + q[1])); }); l.append(i); });
+  return [el('b', null, (ex ? '★ Misiones expertas ' : 'Tus misiones ') + nHechas() + ' de 4'), l, el('small', null, 'Objetos ' + Math.min(st.juntos || 0, COLECCION) + ' de ' + COLECCION + (aporteYa() ? ' · Vida extra +' + aporteYa() + ' %' : '') + '. Acércate a un letrero para leer cada misión completa')];
+}
+function pintaGuia() { const g = $('tkGuia'); g.classList.toggle('lista', leyendo === 'lista'); g.style.setProperty('--c', MUNDOS[P.vista].color); g.replaceChildren(...(leyendo === 'lista' ? listaTexto() : letreroTexto(P.vista, leyendo))); g.hidden = false; }
+function guiar(now) {
+  const g = $('tkGuia'), puede = st.fase === 'arena' && P && !enFinal && cuenta <= 0 && !presentando && capa.hidden, cual = puede ? cercaDe(leyendo === null || leyendo === 'lista' ? 1.7 : 2.2) : null, antes = leyendo;
+  if (!puede) leyendo = null; else if (leyendo === 'lista') { if (now > guiaT) leyendo = null; } else leyendo = cual;
+  if (leyendo === null) { g.hidden = true; return; } if (leyendo !== 'lista') st.leyo = expertas() ? 2 : Math.max(1, st.leyo || 0); if (antes !== leyendo || g.dataset.w !== String(P.vista)) { g.dataset.w = P.vista; pintaGuia(); }
+  const q = E3 ? E3.aPantalla(P.u[0].x, 0.8, P.u[0].z) : { x: 0, y: 0 }; g.classList.toggle('izq', q.x > innerWidth * 0.62); g.classList.toggle('baja', q.y < innerHeight * 0.52);
+}
+$('tkQue').addEventListener('click', e => { e.currentTarget.blur(); if (st.fase !== 'arena' || !P || enFinal) return; leyendo = leyendo === 'lista' ? null : 'lista'; guiaT = performance.now() + 12000; if (leyendo) pintaGuia(); else $('tkGuia').hidden = true; });
 /* Misiones de esta partida: al cumplir una se marca y el estudiante vuelve a la base */
 const REG = [0, 1, 2, 3], expertas = () => rutaYa(), metas = () => (expertas() ? EXPERTAS : MISIONES), hechasYa = () => (expertas() ? st.mis2 || {} : st.mis || {});   /* al cumplir las cuatro se abre la ronda experta */
 const paso_ = (a, k) => Math.min(metas()[a][k][1], (((expertas() ? st.pasos2 : st.pasos) || {})[a] || [0, 0])[k]), nHechas = () => REG.filter(a => hechasYa()[a]).length;
@@ -267,17 +277,19 @@ function logro(a, clave, n, u) {
 }
 /* Aviso de equipo: el mismo texto, en el mismo momento, para los tres */
 function avisoEquipo() {
-  const c = $('tkEquipo'), L = []; if (st.fase === 'arena' && !enFinal && P && cuenta <= 0 && !presentando && mios().length > 1) {
+  const c = $('tkEquipo'), L = []; let falta = st.fase === 'arena' && !enFinal && P && cuenta <= 0 && !presentando && (st.leyo || 0) < (expertas() ? 2 : 1); if (st.fase === 'arena' && !enFinal && P && cuenta <= 0 && !presentando && mios().length > 1) {
     const nom = u => u.nombre || 'Tu compañero', r1 = P.retos[1], r2 = P.retos[2];
     for (const w of [0, 3]) { const d = P.retos[w].pausa > 0 ? [] : mios().filter(u => u.w === w && !u.fuera && Math.hypot(u.x, u.z) < RETO.r); if (d.length && d.length < mios().length) L.push(d.map(nom).join(' y ') + (d.length > 1 ? ' están' : ' está') + ' en el círculo de ' + (w ? 'Galápagos: ayuden a traer turistas' : 'la Costa: ayuden a traer el barco')); }
     if (r1.cobro[0] > 0) L.push('Hay ' + r1.cobro[0] + ' puntos por cobrar en la estación de la Sierra'); if (P.productos.some(q => q.w === 2 && q.k === MEDICINA)) L.push('Hay medicina lista en la Amazonía: cójanla y véndanla');
     else if (r2.hay[0] && r2.hay[0] < 7) L.push('A la olla de la Amazonía le falta ' + [6, 7, 8].filter(q => !(r2.hay[0] & 1 << q % 3)).map(q => PRODUCTOS[q].nombre.toLowerCase()).join(' y '));
   }
-  const t = L.slice(0, 2).join('|'); if (c.dataset.t !== t) { c.dataset.t = t; c.hidden = !t; c.replaceChildren(...(t ? [el('b', null, '👥 MISIÓN EN EQUIPO'), ...L.slice(0, 2).map(x => el('span', null, x))] : [])); }
+  /* pista de los letreros: sola, hasta que lea el primero (o la primera experta) */
+  falta = falta && !L.length; if (falta) L.push(expertas() ? 'Los letreros cambiaron: acércate a leer las misiones expertas' : 'Acércate a un letrero del mapa para leer tu misión');
+  const t = L.slice(0, 2).join('|'); if (c.dataset.t !== t) { c.dataset.t = t; c.hidden = !t; c.replaceChildren(...(t ? [el('b', null, falta ? '📜 LETREROS' : '👥 MISIÓN EN EQUIPO'), ...L.slice(0, 2).map(x => el('span', null, x))] : [])); }
 }
 /* Lo que hace el estudiante cuenta siempre. Lo que logra el equipo (barco, pago del tren, vuelo, medicina vendida) le cuenta si está en esa región */
 function suma(a, clave, n) {
-  const i = metas()[a].findIndex(m => m[0] === clave); if (!(n > 0) || i < 0 || enFinal || hechasYa()[a]) return; const c = expertas() ? 'pasos2' : 'pasos'; st[c] = st[c] || {}; const q = st[c][a] = st[c][a] || [0, 0]; q[i] += n; verMisiones(); if (q.every((v, k) => v >= metas()[a][k][1])) cumplida(a);
+  const i = metas()[a].findIndex(m => m[0] === clave); if (!(n > 0) || i < 0 || enFinal || hechasYa()[a]) return; const c = expertas() ? 'pasos2' : 'pasos'; st[c] = st[c] || {}; const q = st[c][a] = st[c][a] || [0, 0]; q[i] += n; verMisiones(); if (!COLAB.includes(clave) && q[i] - n < metas()[a][i][1]) flota(P.u[0].x, 2.9, P.u[0].z, metas()[a][i][2] + ' ' + paso_(a, i) + '/' + metas()[a][i][1], false); if (q.every((v, k) => v >= metas()[a][k][1])) cumplida(a);
 }
 function pasos(e) {
   const u = e.u, yo = u && u.humano, w = P.u[0].w; if (e.k === 'cansado' && e.por === P.u[0]) st.kos = (st.kos || 0) + 1; if (e.k === 'toque' && e.por === P.u[0]) st.dano = (st.dano || 0) + e.dano; if (e.k === 'toque' && e.por === P.u[0] && w >= 0) return suma(w, 'golpe', 1); if (!u || u.eq) return;
@@ -290,7 +302,7 @@ const verMisiones = () => {
   const detalle = a => { const l = el('small'); metas()[a].forEach((q, k) => { const v = paso_(a, k); l.append(el('i', v >= q[1] ? 'ok' : '', (v >= q[1] ? '✓ ' : '') + (COLAB.includes(q[0]) ? '👥 ' : '') + q[2] + ' ' + v + '/' + q[1])); }); return l; };
   reg.append(...REG.map(a => { const s = el('span', 'mision' + (m[a] ? ' ya' : aqui === a ? ' aqui' : '')), b = el('b', null, (m[a] ? '✓ ' : '☐ ') + MUNDOS[a].nombre); b.dataset.c = (m[a] ? '✓' : '☐') + MUNDOS[a].nombre.slice(0, 3); s.append(b); if (!m[a]) s.append(detalle(a)); s.style.setProperty('--c', MUNDOS[a].color); return s; }));
   const L = [pu, ra, el('strong', ex ? 'experta' : '', (ex ? '★ EXPERTAS ' : 'MISIONES ') + nHechas() + '/4'), reg]; if (aqui >= 0 && !m[aqui]) { const d = el('span', 'mision aqui detalle'); d.style.setProperty('--c', MUNDOS[aqui].color); d.append(detalle(aqui)); L.push(d); }
-  const vi = el('span', 'vidas'); vi.id = 'tkAporte'; vi.style.setProperty('--c', '#e2476f'); L.push(vi, fin_); const c = el('span', premio() ? 'ya' : ''); c.id = 'tkCol'; c.style.setProperty('--c', '#c98a00'); L.push(c); $('tkMis').replaceChildren(...L); verColeccion(); verCrece(); verFalta(); verAporte(); if (E3) E3.misiones(m); if (!$('tkGuia').hidden) { const t = guiaT; guiar(); guiaT = t; } };
+  const vi = el('span', 'vidas'); vi.id = 'tkAporte'; vi.style.setProperty('--c', '#e2476f'); L.push(vi, fin_); const c = el('span', premio() ? 'ya' : ''); c.id = 'tkCol'; c.style.setProperty('--c', '#c98a00'); L.push(c); $('tkMis').replaceChildren(...L); verColeccion(); verCrece(); verFalta(); verAporte(); if (E3) { E3.misiones(m); E3.letreros(REG.map(a => [0, 1].map(k => m[a] || paso_(a, k) >= metas()[a][k][1] ? 2 : ex ? 1 : 0))); } if (leyendo !== null && P) pintaGuia(); };
 /* Vida que el estudiante le suma a su equipo para la batalla final: aciertos y misiones expertas */
 const nExpertas = () => REG.filter(a => (st.mis2 || {})[a]).length, aporteYa = () => Math.min(ACIERTOS, Math.round(ACIERTOS * (st.bien || 0) / Math.max(1, N))) + MISION * nExpertas();
 const verAporte = () => { if (P) P.u[0].aporte = aporteYa(); const e = $('tkAporte'); if (!e) return; e.hidden = !turnosFin() || enFinal || !aporteYa(); e.textContent = '❤ Vida extra +' + aporteYa() + ' %'; };
@@ -321,7 +333,7 @@ function cuadro(now) {
       else { acum += dt; let n = 0; if (compartida && red) red.tic(); while (acum >= PASO && n++ < 8 && !P.fin) { acum -= PASO; st.tiempoMs += PASO * 1000; P.paso(PASO, mando()); if (raton.baja) disparaRaton(); } if (n > 8) acum = 0; alfa = Math.min(1, acum / PASO); if (P.vista !== vista) cambiarPlaza(); sucesos(); const s = Math.ceil(P.quedan); if (s !== cuadro.s) { cuadro.s = s; if (s <= 5 && s > 0 && !ultima()) sonar.cuenta(); } if (P.fin) acabarRonda(); }
     } else if (!pausado && !mirando && !cerrada && st.fase === 'entre') { quedaFin -= dt; if (quedaFin <= 0) { st.fase = 'pasa'; siguiente(); } }
     const p3 = E3 && st.fase === 'tienda' && !capa.hidden ? E3.tienda() : null; if (p3 && p3.activo) p3.cuadro(dt); else if (cine) { if (!E3.cineCuadro(pausado ? 0 : dt)) finCine(); } else if (E3) { E3.render(P, now / 1000, pausado ? 0 : dt, { alfa, apunta: apunta() }); colocar(); }
-    if (now - refresco > 90) { if (!$('tkGuia').hidden && (now > guiaT || st.fase !== 'arena' || enFinal || !capa.hidden)) $('tkGuia').hidden = true; else if (st.fase === 'arena' && cuenta <= 0 && !presentando && !enFinal && P && guiada !== P.vista + (expertas() ? 'x' : '')) guiar(); refresco = now; avisoEquipo(); tablero(); if (enFinal) { verVida(); avisosFinal(); } else verFalta(); }
+    if (now - refresco > 90) { guiar(now); refresco = now; avisoEquipo(); tablero(); if (enFinal) { verVida(); avisosFinal(); } else verFalta(); }
   }
   if (!terminado) requestAnimationFrame(cuadro);
 }

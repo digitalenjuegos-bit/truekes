@@ -50,6 +50,8 @@ export const EXPERTAS = [
   [['express', 3, 'Sube 3 productos juntos al tren', 'Junta 3 productos antes de que llegue el tren y súbelos todos de una vez. Hazlo 3 veces.'], ['golpe', 8, 'Dale a rivales con paquetes', TIRA]],
   [['medfuera', 3, 'Vende medicinas en otra región', 'Prepara medicinas en la olla, llévalas por el túnel y véndelas en tu puesto de la Costa, la Sierra o Galápagos. Vende 3.'], ['golpe', 8, 'Dale a rivales con paquetes', TIRA]],
   [['vuelo', 3, 'Círculo: trae turistas', CIRCULO('Llega un vuelo con turistas. Trae 3 vuelos.')], ['importa', 6, 'Vende aquí lo de otras regiones', FUERA('la Costa, la Sierra o la Amazonía', 6)]]];
+/* Letreros con la misión escrita: uno por paso, cerca de donde se hace, y su par girado media vuelta para el otro lado. Son solo dibujo: no estorban. { x, z, k: paso } */
+export const LETREROS = [[[-3.6, 4.1], [3, 9]], [[-3.9, 2], [6.7, 4.7]], [[-3.4, 1.9], [3, 8.6]], [[-3.9, 2], [2.3, 8.8]]].map(l => l.flatMap(([x, z], k) => [{ x, z, k }, { x: -x, z: -z, k }]));
 export const PRODUCTOS = MUNDOS.flatMap((m, w) => m.productos.map(q => ({ ...q, w }))), origen = k => Math.floor(k / 3); PRODUCTOS[MEDICINA] = { id: 'medicina', nombre: 'Medicina', w: 2 };
 /* Las preguntas se reparten en partes parejas entre los mundos; con menos de cuatro preguntas hay menos mundos */
 export const cuantos = n => Math.max(1, Math.min(MUNDOS.length, n));
