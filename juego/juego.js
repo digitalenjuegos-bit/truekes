@@ -54,7 +54,7 @@ const arenita = crearArenita($('tkArenita')), quedaS = () => Math.max(0, comun ?
    Lo que alguien no alcanza a responder en su turno queda para después, y no le quita nota. Si el reloj da para más turnos que
    preguntas, salen adicionales del mismo banco, sin repetir: dan poder y puntos, nunca nota. */
 const LLEGA = 7.5;   /* segundos comunes para la llegada en helicóptero, antes de la primera pregunta */
-const LECTURA = Number(sesion.ajustes.lectura) || 15; let elPlan = null; const PLAN = () => (elPlan && elPlan.de === DURA ? elPlan : (elPlan = Object.assign(ajustar(plan(DURA0 || DURA, N, LECTURA, sesion.ajustes.tienda !== 'no', Number(sesion.ajustes.batalla) || 60, comun ? sala.final || 0 : 0), DURA), { de: DURA, entra: 0 }), elPlan.entra = comun && elPlan.c - elPlan.lee >= LLEGA + 15 ? LLEGA : 0, elPlan)), turnos = () => PLAN().n;
+const LECTURA = Number(sesion.ajustes.lectura) || 20; let elPlan = null; const PLAN = () => (elPlan && elPlan.de === DURA ? elPlan : (elPlan = Object.assign(ajustar(plan(DURA0 || DURA, N, LECTURA, sesion.ajustes.tienda !== 'no', Number(sesion.ajustes.batalla) || 60, comun ? sala.final || 0 : 0), DURA), { de: DURA, entra: 0 }), elPlan.entra = comun && elPlan.c - elPlan.lee >= LLEGA + 15 ? LLEGA : 0, elPlan)), turnos = () => PLAN().n;
 let yaListos = ''; const turno = () => momento(PLAN(), DURA - quedaS(), yaListos);
 let turnoYa = '';
 function ritmo() {
