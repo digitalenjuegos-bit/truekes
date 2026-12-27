@@ -8,11 +8,13 @@
 export const COLORES = 6, LUGARES = 12;
 export const leerLugar = t => { const a = String(t || '').split('|').map(Number); const n = a[3] || 2; return (a.length === 3 || a.length === 4) && a.every(n => Number.isInteger(n) && n >= 0) && n <= 4 && a[1] < n * 3 ? { g: a[0], s: a[1], v: a[2], n } : null; };
 const base = p => String(p || '').split('-')[0];
-export function repartir(jugadores, ya = {}) {
+/* Al azar: cada partida mezcla la lista, para que no se repitan los mismos grupos. Quien ya tiene lugar no se mueve. Los que se desconectaron van al final, para que los presentes queden parejos */
+const mezclar = (l, azar) => { const a = l.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(azar() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; };
+export function repartir(jugadores, ya = {}, azar = Math.random) {
   const L = [], sale = {};   /* L: { g, s, v, tipo } de los que ya tienen lugar */
   const tipoDe = new Map(jugadores.map(j => [j.id, base(j.personaje)]));
   for (const id in ya) { const m = leerLugar(ya[id]); if (m) L.push({ ...m, tipo: tipoDe.get(id) || '' }); }
-  const nuevos = jugadores.filter(j => !leerLugar(ya[j.id])), en = g => L.filter(x => x.g === g);
+  const nuevos = mezclar(jugadores.filter(j => !leerLugar(ya[j.id])), azar).sort((a, b) => (a.activo === false) - (b.activo === false)), en = g => L.filter(x => x.g === g);
   const pon = (j, g, s, ne) => {
     const tipo = base(j.personaje), aqui = en(g).filter(x => x.tipo === tipo).map(x => x.v); let v = 0, mejor = 1e9;
     for (let c = 0; c < COLORES; c++) { const n = L.filter(x => x.tipo === tipo && x.v === c).length + (aqui.includes(c) ? 1000 : 0); if (n < mejor) { mejor = n; v = c; } }

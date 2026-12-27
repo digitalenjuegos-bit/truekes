@@ -22,8 +22,8 @@ import { alinear, azarDe, leerLugar } from './equipos.js';
 import { crearRed } from './red.js';
 import { ITEMS, CUPO_ITEMS, plan, ajustar, inicioFinal, momento, motivo, monedas } from './tienda.js';
 import { crearPlan } from './plan.js';
-import { entrarSala, salidaComun, avisoCerrada, personajePrevio } from '../base/sala.js';
-import { tableroSala, tarjetaSala, textoCerrada } from '../base/sala-hud.js';
+import { entrarSala, salidaComun, avisoCerrada, personajePrevio, salaPara } from '../base/sala.js';
+import { tableroSala, tarjetaSala } from '../base/sala-hud.js';
 import { podioEnJuego } from '../base/podio.js';
 import { dormirOculto } from '../base/pulso.js';
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
@@ -455,7 +455,7 @@ function tablero(todo) {
 }
 
 /* ══════════ Cierre por hora o por plazo, y final ══════════ */
-function cerrarPartida(porSala) { cerrarTienda(); cortaCine(); if (dejaOir) { dejaOir(); dejaOir = null; } if (hud) hud.quitar(); if (red) red.cerrar(); if (terminado || cerrada) return; capa.hidden = true; $('tkVersus').hidden = true; if (respondidas.size >= N) { volcar(); finalizar(); return; } volcar(); vel.interrumpir(); guardar(); cerrada = true; if (porSala === true) { avisoCerrada(textoCerrada(respondidas.size, N)); sesion.esperarNota(); } else sesion.tarea ? avisoPlazo(respondidas.size, N) : avisoTiempo(respondidas.size, N); }
+function cerrarPartida(porSala) { cerrarTienda(); cortaCine(); if (dejaOir) { dejaOir(); dejaOir = null; } if (hud) hud.quitar(); if (red) red.cerrar(); if (terminado || cerrada) return; capa.hidden = true; $('tkVersus').hidden = true; if (respondidas.size >= N) { volcar(); finalizar(); return; } volcar(); vel.interrumpir(); guardar(); cerrada = true; if (porSala === true) { avisoCerrada('Tu docente cerró la sala y la partida terminó. ' + (respondidas.size ? 'Respondiste ' + respondidas.size + ' de ' + N + ' preguntas y quedaron guardadas: tu docente decide si registra tu nota.' : 'No perdiste ningún intento.')); sesion.esperarNota(); } else sesion.tarea ? avisoPlazo(respondidas.size, N) : avisoTiempo(respondidas.size, N); }
 sesion.alCerrarse(() => cerrarPartida());
 function conectarSala() {
   sala.alCambiar(s => { if (s) { vistaSala = s; if (s.ya) yaListos = s.ya; if (comun && s.id === sala.id && s.dura && s.dura !== DURA && !st.agotado) { const d = Math.round((s.dura - DURA) / 60); DURA0 = s.dura0 || DURA0; DURA = s.dura; if (listo && P && st.fase === 'arena' && d) { gran((d > 0 ? '+ ' : '− ') + Math.abs(d) + (Math.abs(d) === 1 ? ' MINUTO' : ' MINUTOS'), 'Tu docente cambió el tiempo de la partida', null, 2200); $('tkGran').classList.add('chico'); } } } }); comun = !sala.solo; if (comun) { DURA = sala.dura || DURA; DURA0 = sala.dura0 || DURA; if (st.salaId !== sala.id) { st.salaId = sala.id; st.salaBase = st.ventas; st.marcador = [0, 0]; st.agotado = st.aviso60 = st.cerro = false; st.monBien = st.gastado = 0; st.bolsa = {}; st.comprados = {}; st.unidades = []; st.mis = {}; st.pasos = {}; st.mis2 = {}; st.pasos2 = {}; st.tmis = {}; st.rapidez = 0; st.ptsBien = 0; st.dano = 0; st.kos = 0; st.gana = st.vidas = st.vidaYa = null; st.juntos = 0; st.bien = st.racha = st.ptsRacha = st.nv = 0; st.listoEn = null; st.abre = null; /* una pregunta abierta en una partida anterior no arrastra su tiempo */ guardar(); } }
@@ -481,9 +481,24 @@ async function finalizar() {
 /* ══════════ Arranque: al recargar en mitad de una ronda, esa ronda empieza de nuevo ══════════ */
 requestAnimationFrame(t => { ultimo = t; requestAnimationFrame(cuadro); });
 if (!st.tipo && !sesion.tarea && TIPOS[personajePrevio]) { st.tipo = personajePrevio; st.aliados = sortear(2, [st.tipo]); st.contra = sortear(3); guardar(); }
-tablero(true); if (!st.tipo) await elegir();
+/* Quien vuelve (o llega) cuando la partida de la sala ya terminó no juega por su cuenta: solo ve el aviso. Si no se puede leer la sala, no se bloquea a nadie.
+   st.salaId = la sala en que empezó este intento; se borra si el docente reinicia el intento, y una sala nueva lo recibe como siempre */
+async function salaAcabada() {
+  if (sesion.tarea || sesion.prueba || cerrada) return false; let v; try { v = await Promise.race([Store.getSala(), new Promise((_, no) => setTimeout(() => no(new Error('tarda')), 6000))]); } catch (e) { return false; }
+  const para = { ada: sesion.examen.codigo, curso: sesion.estudiante.curso, prueba: false }; if (v && salaPara(v, para, ['fin'])) return true; if (v && salaPara(v, para)) return false; return !!st.salaId;
+}
+function yaTermino() {
+  const n = respondidas.size; cerrada = true; capa.hidden = true; if (hud) hud.quitar(); if (red) red.cerrar();
+  avisoCerrada('No es posible volver a entrar. ' + (n ? 'Respondiste ' + n + ' de ' + N + ' preguntas y quedaron guardadas: tu docente decide si registra tu nota.' : 'No perdiste ningún intento: podrás jugar cuando tu docente abra otra partida.')); const h = document.querySelector('.sala-cerrada h2'); if (h) h.textContent = 'ESTA PARTIDA YA TERMINÓ'; if (n) sesion.esperarNota();
+}
+const tarde = await salaAcabada(); if (tarde) yaTermino();
+tablero(true); if (!st.tipo && !tarde) await elegir();
 /* Se elige comerciante antes de entrar a la sala, para que salga con él en la lista y en el podio */
+if (tarde) await entrarSala({ sesion, personaje: st.tipo || '' }).catch(() => {});   /* solo para pasar a la siguiente partida si el docente abre otra */
 if (!sesion.tarea && !cerrada) { sala = await entrarSala({ sesion, personaje: st.tipo }); if (sala) { conectarSala(); if (sala.salida) { await salidaComun(sala, x => (x === 'ya' ? sonar.salida : sonar.cuenta)()); await new Promise(r => setTimeout(r, 700)); }   /* el «¡YA!» no debe tapar la primera pregunta */ } }
+/* Quien vuelve (o llega) con la partida en marcha espera a saber su equipo antes de jugar: si no, pasaría esa batalla solo */
+if (comun && !sala.salida && !cerrada && quedaS() > 0 && !lugarMio()) { abrir('', el('h2', null, 'BUSCANDO A TU EQUIPO…'), el('p', null, 'Un momento, por favor.')); for (let i = 0; i < 80 && !lugarMio() && !cerrada; i++) await new Promise(r => setTimeout(r, 100)); capa.hidden = true; }
+if (comun && !sesion.prueba && !sala.salida && quedaS() <= 0) yaTermino();   /* el reloj ya llegó a cero, aunque la página del docente aún no lo marque */
 listo = true; if (comun) st.fase = 'pregunta', st.qPos = null, capa.hidden = true; vigilar(); if (cerrada || terminado) { /* se acabó la clase mientras esperaba */ } else if (comun && !st.agotado) { /* la conduce ritmo() */ } else { if (st.fase !== 'pregunta') preparar(); if (!st.agotado && (st.fase === 'arena' || st.fase === 'listo')) empezarRonda(); else if (E3 && !st.agotado && !st.rondas && !respondidas.size) { st.fase = 'llega'; st.mundo = 0; preparar(); for (let i = 0; i < 16 && !llegar() && !E3.cineCalma(); i++) await new Promise(r => setTimeout(r, 150)); if (!llego) siguiente(); } else siguiente(); }
 if (E3) { const sigue = () => { if (terminado || (st.fase === 'arena' && !presentando) || !capa.childElementCount) return void setTimeout(sigue, 900); if (E3.calentar()) setTimeout(sigue, 500); else E3.conEfk(() => terminado || st.fase !== 'arena'); }; setTimeout(sigue, 1200); }   /* prepara las otras plazas fuera de la partida */
 window.__tk = { probarHuida(g) { enFinal = true; st.gana = g; st.fase = 'entre'; huir(); }, get sala() { return sala; }, get queda() { return quedaS(); }, get DURA() { return DURA; }, set DURA(v) { DURA = v; }, st, sesion, respondidas, E3, get P() { return P; }, get red() { return red; }, get compartida() { return compartida; }, get mio() { return lugarMio(); }, get vistos() { return vistaSala ? vistaSala.jugadores.length : 0; }, turno, get plan() { return PLAN(); }, get monedas() { return misMonedas(); }, usarItem, get cuenta() { return presentando ? 9 : cuenta; }, get terminado() { return terminado; } };   /* solo para pruebas */

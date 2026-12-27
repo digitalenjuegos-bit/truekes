@@ -24,7 +24,7 @@ export const JUEGO = {
   sala: { orden: 'puntos', reloj: 'si', adelanto: 7000, rotulo: 'Vas', valor: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'), detalle: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'),
     premio: equipoGanador,   /* 1 punto extra en la nota para todo el equipo del primer lugar */
     equipos: repartir,   /* equipos de tres: juntan a los estudiantes y el juego completa los lugares libres */
-    regla: 'Juegan en equipos de hasta tres. Cada equipo cumple cuatro misiones, en cualquier orden, y luego cuatro expertas: repártanse las regiones, porque terminarlas rápido da más puntos. Al final, batalla por la vida del equipo. El equipo con mejor promedio de puntos queda en primer lugar y cada integrante gana 1 punto extra en su nota, sin pasar de 10. La nota sale de los aciertos entre las preguntas que le aparecieron a cada estudiante; la que deja pasar cuenta como error.',
+    regla: 'Juegan en equipos de hasta tres, armados al azar. Cada equipo cumple cuatro misiones, en cualquier orden, y luego cuatro expertas: repártanse las regiones, porque terminarlas rápido da más puntos. Al final, batalla por la vida del equipo. El equipo con mejor promedio de puntos queda en primer lugar y cada integrante gana 1 punto extra en su nota, sin pasar de 10. La nota sale de los aciertos entre las preguntas que le aparecieron a cada estudiante; la que deja pasar cuenta como error.',
     /* Al abrir la sala: minutos de la partida y tope de la batalla final, que empieza 3 minutos antes del final previsto (2 en partidas cortas) */
     tiempos: { campos: [
       { clave: 'min', etiqueta: '3 · Duración de la partida', opciones: [8, 10, 12, 15, 18, 20, 25, 30].map(m => [m, m + ' minutos']), defecto: 20 },

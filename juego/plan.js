@@ -26,8 +26,8 @@ export function crearPlan({ mundos, guardar, oir, st, recordar, sonido = () => {
   const abrir = si => { hoja.hidden = !si; boton.setAttribute('aria-expanded', String(!!si)); if (si) { voces.replaceChildren(); pinta(); } };
   const manda = () => { recordar(); guardar(ctx.base + '/c/' + ctx.yo, escribirPlan(mio())).catch(() => {}); };
   function voz(quien, texto) { const v = el('p'); v.append(el('b', null, quien + ': '), texto); voces.append(v); while (voces.children.length > 3) voces.firstChild.remove(); setTimeout(() => v.remove(), 6000); }
-  function region(r) { const p = mio(); p.region = p.region === r ? -1 : r; manda(); sonido(); pinta(); }
-  function mensaje(i) { const t = performance.now(); if (enviados >= TOPE || t - ultimo < ENTRE) return; ultimo = t; enviados++; const p = mio(); p.n++; p.msj = i; manda(); sonido(); abrir(false); voz('Tú', MENSAJES[i].join(' ')); }
+  function region(r) { if (!ctx) return; const p = mio(); p.region = p.region === r ? -1 : r; manda(); sonido(); pinta(); }
+  function mensaje(i) { const t = performance.now(); if (!ctx || enviados >= TOPE || t - ultimo < ENTRE) return; ultimo = t; enviados++; const p = mio(); p.n++; p.msj = i; manda(); sonido(); abrir(false); voz('Tú', MENSAJES[i].join(' ')); }
   function pinta() {
     if (hoja.hidden || !ctx) return; const foco = document.activeElement && hoja.contains(document.activeElement) ? document.activeElement.dataset.k : '', x = el('button', 'x', '✕'), g = el('div', 'zonas'), m = el('div', 'msjs'); x.type = 'button'; x.dataset.k = 'x'; x.setAttribute('aria-label', 'Cerrar'); x.addEventListener('click', () => { abrir(false); boton.focus({ preventScroll: true }); });
     mundos.forEach((w, r) => { const b = el('button'); b.type = 'button'; b.dataset.k = 'r' + r; b.style.setProperty('--c', w.color); b.setAttribute('aria-pressed', String(mio().region === r)); const q = quienes(r); b.append(el('b', null, w.nombre), el('small', null, q.length ? q.join(', ') : 'Nadie aún')); b.addEventListener('click', () => region(r)); g.append(b); });
