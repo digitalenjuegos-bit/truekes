@@ -191,7 +191,7 @@ body:has(.sala-chip) .tk-mis { top: 166px; } @media (max-width: 900px) { body:ha
 .tk-guia { position: absolute; right: 10px; top: 104px; z-index: 3; width: min(270px, 21vw); box-sizing: border-box; padding: 11px 15px 12px; background: #fff3d6; color: #3b2a1a; border: 4px solid var(--c); border-radius: 14px; box-shadow: 0 5px 0 rgba(10,16,40,.35); pointer-events: none; text-align: left; } .tk-guia[hidden] { display: none; } .en-tienda .tk-guia, .en-cine .tk-guia { visibility: hidden; } .tk-guia.izq { right: auto; left: 10px; top: 270px; }
 .tk-guia > b { display: block; font-size: 14px; font-weight: 900; color: #7a4d2a; } .tk-guia p { margin: 5px 0; font-size: 16px; font-weight: 700; line-height: 1.32; } .tk-guia em { font-style: normal; font-size: 15px; font-weight: 900; color: #b4470c; } .tk-guia em.ok { color: #1f7a38; } .tk-guia small { font-size: 12px; font-weight: 700; }
 .tk-guia ul { list-style: none; margin: 6px 0; padding: 0; } .tk-guia li { margin: 5px 0; padding-left: 8px; border-left: 5px solid var(--c); } .tk-guia li b { display: block; font-size: 14px; font-weight: 900; } .tk-guia li span { display: block; font-size: 12.5px; font-weight: 700; } .tk-guia .ok { color: #1f7a38; }
-.tk-lado #tkQue { font-weight: 900; } .tk-mis .tk-regiones, .tk-mis .detalle, .tk-mis #tkCol, .tk-mis .vidas { display: none !important; }
+.tk-lado #tkQue { font-weight: 900; } .tk-mis .tk-regiones .mision small, .tk-mis .detalle, .tk-mis #tkCol, .tk-mis .vidas { display: none !important; }
 @media (max-width: 700px), (max-height: 460px) { .tk-guia { padding: 7px 11px; } .tk-guia > b { font-size: 12px; } .tk-guia p { font-size: 13.5px; line-height: 1.25; margin: 3px 0; } .tk-guia em { font-size: 13px; } .tk-guia li { margin: 3px 0; } .tk-guia li b { font-size: 12px; } .tk-guia li span { font-size: 11px; } .tk-guia small { font-size: 10.5px; } }
 @media (max-height: 460px) { .tk-guia, .tk-guia.izq { top: 48px; right: auto; left: 200px; width: calc(100vw - 420px); min-width: 300px; } .tk-guia.baja { top: auto; bottom: 8px; } .tk-guia.lista ul { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; } }
 @media (orientation: portrait) and (max-width: 1000px) { .tk-guia, .tk-guia.izq { width: 94vw; left: 3vw; right: auto; top: 186px; bottom: auto; } .tk-guia.baja { top: auto; bottom: 178px; } }
@@ -229,3 +229,11 @@ body:has(#tkGuia:not([hidden])) .tk-equipo { visibility: hidden; }
 @media (max-width: 620px) and (orientation: portrait) { #tkNoti { top: 150px; } .con-noticia .tk-gran.chico { top: 264px; } }
 @media (max-height: 460px) { #tkNoti { top: 44px; } .con-noticia .tk-gran.chico { top: 122px; } }
 @media (prefers-reduced-motion: reduce) { #tkNoti { animation: none; } }
+
+/* Mensajes del equipo durante la batalla: el botón va sobre la palanca en el celular */
+.tk-plan .zonas button:disabled { opacity: .62; cursor: default; background: #eceff5; } .tk-plan .zonas button.lista { opacity: 1; background: #dff5e4; } .tk-plan .zonas button.lista small { color: #1f7a38; font-weight: 800; }
+.tactil:not(.en-tienda) .tk-planb { bottom: 172px; } .tactil:not(.en-tienda) .tk-voces { bottom: 226px; }
+.tk-mis .tk-regiones .mision { max-width: 190px; } .tk-mis .tk-regiones .mision b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tapa-chat .tk-planb, .tapa-chat .tk-plan, .tactil:not(.en-tienda):has(.tk-plan:not([hidden])) .tk-planb { visibility: hidden; }
+@media (min-width: 901px) and (min-height: 461px) { .tk-guia.izq { left: 205px; top: 118px; } }
+.tk-regiones[hidden] { display: none !important; }
