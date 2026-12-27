@@ -10,6 +10,7 @@ import { SUAVE, ANCHO, FONDO, puestosDe, TIPOS, RADIO_PUESTO, VIAJE, PISA } from
 import { ITEMS } from './tienda.js';
 import { crearPuesto } from './puesto3d.js';
 import { crearCine } from './cine.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { crearPortada } from './portada.js';
 import { crearEfk } from './efk.js';
 import { MUNDOS as MUNDOS2, mapaDe, PRODUCTOS, RETOS, RETO, TREN, trenEn, RIO, LETREROS } from './mundos.js';
@@ -49,7 +50,8 @@ const plano = (geo, mat, y) => { const m = new THREE.Mesh(geo, mat); m.rotation.
 export async function crearEscena(canvas) {
   let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { return null; }
   let nitidez = Math.min(devicePixelRatio || 1, 1.5); renderer.setPixelRatio(nitidez); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-  await Promise.all([cargar('personajes'), cargar('plaza'), cargar('poderes'), cargar('mundos'), cargar('tunel'), cargar('items'), cargar('puesto'), cargar('retos'), cargar('misiones'), cargar('puestos'), cargar('letrero')]);
+  const actores = {}, actor = n => new GLTFLoader().loadAsync(new URL('./modelos/actor_' + n + '.glb', import.meta.url).href).then(g => { actores[n] = g; }, () => {});   /* si no cargan, la portada usa los de siempre */
+  await Promise.all([...['kora', 'infla', 'lia', 'arancel'].map(actor), cargar('personajes'), cargar('plaza'), cargar('poderes'), cargar('mundos'), cargar('tunel'), cargar('items'), cargar('puesto'), cargar('retos'), cargar('misiones'), cargar('puestos'), cargar('letrero')]);
   const scene = new THREE.Scene(); scene.background = new THREE.Color('#7fc27a'); const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 120);
   const hemi = new THREE.HemisphereLight('#fff6e6', '#8f86b8', 1.75); scene.add(hemi); const sol = new THREE.DirectionalLight('#ffe9c4', 2.3); sol.position.set(-9, 18, 8); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); Object.assign(sol.shadow.camera, { left: -20, right: 20, top: 19, bottom: -19, far: 64 }); sol.shadow.bias = -0.0008; sol.shadow.normalBias = 0.03; scene.add(sol);
   const lejos = plano(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: '#7fc27a', roughness: 1 }), -0.05); scene.add(lejos);
@@ -229,7 +231,7 @@ export async function crearEscena(canvas) {
   let ct = 0, cn = 0; function calidad(dt) { if (document.hidden || dt > 0.2) { ct = cn = 0; return; } ct += dt; cn++; if (ct > 3) { const f = cn / ct; ct = cn = 0; if (f < 42 && nitidez > 0.6) { nitidez = Math.max(0.6, nitidez * 0.8); renderer.setPixelRatio(nitidez); ancho = 0; } } }
 
   /* ── Portada: dos equipos rivales frente a la balanza (portada.js) ── */
-  let cartel = null; const reparto = () => cartel = cartel || crearPortada({ THREE, scene, figura, poner, unir, pieza, plano, sombra: [gSombra, mSombra], aura, fx, corona });
+  let cartel = null; const reparto = () => cartel = cartel || crearPortada({ actores, materiales: eq => ({ fijo: mFijo, liso: mFijo, brillo: mBri, tinte: mTin[eq], tinta: mTinta }), THREE, scene, figura, poner, unir, pieza, plano, sombra: [gSombra, mSombra], aura, fx, corona });
   const globos = crearGlobos(scene, [{ x: -4.6, y: 3.9, z: -10, tam: 0.72, colores: ['#e2553d', '#fff6e4'], letra: '$' }, { x: 1.4, y: 4.5, z: -15, tam: 0.8, colores: ['#12a08c', '#ffd23f'], letra: '' }, { x: 6.4, y: 4, z: -9, tam: 0.72, colores: ['#7b4fd0', '#fff6e4'], letra: '$' }]);
   const nubesP = [[-9, 5.6, -24, 1], [3, 6.3, -27, 1.2], [13, 5.2, -23, 0.9], [-20, 6.2, -28, 1.1]].map(([x, y, z, e]) => { const g = new THREE.Group(), m = new THREE.MeshBasicMaterial({ color: '#ffffff', fog: false, transparent: true, opacity: 0.88 }); [[0, 0, 1], [1.05, -0.12, 0.72], [-1.1, -0.1, 0.78], [0.45, 0.42, 0.7], [-1.9, -0.25, 0.45], [1.85, -0.28, 0.42]].forEach(([a, b, r]) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), m); s.position.set(a, b, 0); s.scale.set(1, 0.72, 0.4); g.add(s); }); g.position.set(x, y, z); g.scale.setScalar(e); g.userData.x = x; scene.add(g); return g; });
   function portada(t, dt) { medir(); const viaja = fx.calma ? 0 : t; globos.mover(viaja, camera); nubesP.forEach((g, i) => { g.position.x = ((g.userData.x + 24 + viaja * (0.55 + i * 0.12)) % 48) - 24; }); const v = camera.aspect < 0.95; uAgua.t.value = t; soplar(dt); const q = reparto().cuadro(t, dt, v);
