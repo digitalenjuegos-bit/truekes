@@ -8,7 +8,7 @@
    · Propios de cada juego: juegos/<JUEGO.id>/{notas, ajustes, activa, curso_activo}
    ══════════════════════════════════════════════════════════════════════════ */
 
-import { repartir } from '../juego/equipos.js';
+import { repartir, equipoGanador } from '../juego/equipos.js';
 import { plan, inicioFinal } from '../juego/tienda.js';
 const PERSONAJES = ['kora', 'tasa', 'arancel', 'infla', 'lia', 'oferto', 'nilo', 'mona', 'chispa', 'eco'];
 export const JUEGO = {
@@ -22,8 +22,9 @@ export const JUEGO = {
   tareas: true,
   /* Sala en línea (base/sala.js): puntos = lo que vendió cada estudiante. La partida dura lo mismo para todos y termina con el reloj en cero */
   sala: { orden: 'puntos', reloj: 'si', adelanto: 7000, rotulo: 'Vas', valor: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'), detalle: j => j.puntos + (j.puntos === 1 ? ' punto' : ' puntos'),
+    premio: equipoGanador,   /* 1 punto extra en la nota para todo el equipo del primer lugar */
     equipos: repartir,   /* equipos de tres: juntan a los estudiantes y el juego completa los lugares libres */
-    regla: 'La pregunta y la batalla salen a la vez para todos. Juegan en equipos de tres; los lugares libres los ocupan personajes del juego. Con 7 o más estudiantes compiten cuatro equipos en la misma plaza; un curso de 22 a 25 usa dos o tres plazas a la vez. Cada estudiante cumple cuatro misiones, una por región, y luego cuatro expertas. Los aciertos y las misiones expertas dan más vida al equipo para la batalla final: gana el último equipo con vida, o el que más conserva al acabarse el tiempo. El podio se ordena por puntos. Lo que vendes fuera de su región vale doble. Cerca de los 3 minutos abre la tienda de ítems, 20 segundos para todos. La partida termina con la batalla final y el escape: la nota sale de los aciertos entre las preguntas que le aparecieron a cada estudiante; la que deja pasar cuenta como error.',
+    regla: 'La pregunta y la batalla salen a la vez para todos. Juegan en equipos de tres; los lugares libres los ocupan personajes del juego. Con 7 o más estudiantes compiten cuatro equipos en la misma plaza; un curso de 22 a 25 usa dos o tres plazas a la vez. Cada estudiante cumple cuatro misiones, una por región, y luego cuatro expertas. Terminarlas rápido da más puntos. El equipo con mejor promedio de puntos queda en primer lugar y cada integrante gana 1 punto extra en su nota, sin pasar de 10. Los aciertos y las misiones expertas dan más vida al equipo para la batalla final: gana el último equipo con vida, o el que más conserva al acabarse el tiempo. El podio se ordena por puntos. Lo que vendes fuera de su región vale doble. Cerca de los 3 minutos abre la tienda de ítems, 20 segundos para todos. La partida termina con la batalla final y el escape: la nota sale de los aciertos entre las preguntas que le aparecieron a cada estudiante; la que deja pasar cuenta como error.',
     /* Al abrir la sala: minutos de la partida y tope de la batalla final, que empieza 3 minutos antes del final previsto (2 en partidas cortas) */
     tiempos: { campos: [
       { clave: 'min', etiqueta: '3 · Duración de la partida', opciones: [8, 10, 12, 15, 18, 20, 25, 30].map(m => [m, m + ' minutos']), defecto: 15 },

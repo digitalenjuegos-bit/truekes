@@ -30,6 +30,14 @@ export function repartir(jugadores, ya = {}) {
   }
   return sale;
 }
+/* Equipo del primer lugar de todo el curso: el de mejor promedio de puntos entre sus estudiantes (así uno de dos compite parejo con uno de tres).
+   Los personajes del juego no cuentan. Empate exacto: ganan los dos. Hace falta más de un equipo con estudiantes */
+export function equipoGanador(jugadores, eq = {}) {
+  const E = {}; jugadores.forEach(j => { const m = leerLugar(eq[j.id]); if (m) { const k = m.g + '/' + Math.floor(m.s / 3); (E[k] = E[k] || []).push(j); } });
+  const L = Object.values(E).map(l => [l.reduce((n, j) => n + (Number(j.puntos) || 0), 0) / l.length, l]); if (L.length < 2) return null;
+  const mejor = Math.max(...L.map(x => x[0])); if (!(mejor > 0)) return null; const gana = L.filter(x => mejor - x[0] < 1e-9).flatMap(x => x[1]);
+  return { ids: gana.map(j => j.id), nombres: gana.map(j => j.nombre), puntos: Math.round(mejor) };
+}
 /* Azar que sale igual en todos los equipos a partir de un texto */
 export function azarDe(txt) { let h = 2166136261; for (const c of String(txt)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => { h = h + 0x6D2B79F5 | 0; let t = Math.imul(h ^ h >>> 15, 1 | h); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 /* Los seis (o doce) de una arena vistos por quien está en el lugar `yo`: primero él, luego su equipo y al final los rivales.
