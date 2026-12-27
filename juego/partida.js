@@ -35,7 +35,9 @@ export const CARGAS = 6, REPONE = 0.48, PAUSA = 0.42, EMPUJE = 0.55;
 export const NIVEL = { suave: { vel: 0.79, reac: 0.55, tira: 0.4, falla: 0.28 }, normal: { vel: 0.87, reac: 0.4, tira: 0.6, falla: 0.17 }, dificil: { vel: 0.96, reac: 0.22, tira: 0.85, falla: 0.08 } };
 /* Quién viaja: unos siguen al estudiante para que nunca juegue solo; otro de cada equipo comercia entre regiones */
 const VIAJA = { 1: { sigue: 0.3 }, 2: {}, 3: { sigue: 0.9 }, 4: {}, 5: { sigue: 3 } };
-export const CARGADO = 100;   /* se suma a «hasta» en un lanzamiento cargado (3 s): así viaja igual por la sala. Golpe cinco veces mayor, más grande y lejos; gasta 2 lanzamientos */
+/* Lanzamiento cargado por etapas (1, 2 y 3 segundos): cuánto crecen el golpe, el tamaño, el alcance y el empujón, y cuántos lanzamientos gasta */
+export const ETAPAS = [null, { dano: 2, radio: 1.25, alcance: 1.15, empuja: 1.2, gasta: 1 }, { dano: 3.4, radio: 1.6, alcance: 1.35, empuja: 1.45, gasta: 2 }, { dano: 5, radio: 2.1, alcance: 1.6, empuja: 1.8, gasta: 2 }];
+export const CARGADO = 100;   /* 100 por etapa, sumado a «hasta»: así viaja igual por la sala */
 export const VIAJE = 0.7, PISA = 0.38;   /* segundos de viaje, y los que hay que quedarse en la boca: cruzar por encima no basta */
 const ESPERA = 0.22, ADELANTA = 0.09;   /* segundos que compensan la demora de internet en una arena compartida */
 const ALIADO = { vel: 0.9, reac: 0.4, tira: 0.5, falla: 0.2 };
@@ -49,6 +51,8 @@ export const ACIERTOS = 25, MISION = 5, BONO_JUEGO = 0.12;
 /* En la batalla final, dominar el círculo de la Costa le quita vida al rival; en el último tramo (30 % del tiempo) cada golpe quita más */
 export const DOMINA = 0.06, DECIDE = 0.3, FUERTE = 1.6;
 export const VIDA = 18, REMONTA = 0.72;   /* al equipo que va perdiendo cada golpe le quita menos: la batalla se decide al final */
+/* Deuda a plazo: segundos hasta que vence, energía que quita, segundos que espera en el suelo y distancia mínima a portales y puestos */
+export const DEUDA = { plazo: 5, dano: 30, dura: 30, lejos: 1.6, puesto: 2.6 };
 export const PUESTO = [{ x: 0, z: 9.6 }, { x: 0, z: -9.6 }], RADIO_PUESTO = 1.5;
 /* Cuatro equipos: 0 y 2 abajo, 1 y 3 arriba (cada uno frente a otro, girado media vuelta). Vistos por el equipo `mi`: él es el 0 y queda abajo */
 const PUESTO4 = [{ x: -ESQUINA, z: 9.6 }, { x: ESQUINA, z: -9.6 }, { x: ESQUINA, z: 9.6 }, { x: -ESQUINA, z: -9.6 }];
@@ -77,6 +81,10 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   const seVe = (v, eq) => v.w >= 0 && (v.eq === eq || v.visto > 0 || !enMata(v) || p.u.some(o => o.eq === eq && !o.fuera && o.w === v.w && dist(o, v) < 2.3));
   const tapa = (a, b, eq) => { const n = Math.ceil(dist(a, b) / 0.35); for (let i = 1; i < n; i++) { const x = a.x + (b.x - a.x) * i / n, z = a.z + (b.z - a.z) * i / n; if (bloques(eq, a.w).some(o => o.m !== 'agua' && dentro(x, z, o, 0.15))) return true; } return false; };
 
+  /* Deuda a plazo: la trampa es un producto más, con la marca q.deuda = equipo que la dejó. El rival no ve ninguna diferencia; el equipo que la dejó no la recoge */
+  const suya = (u, q) => q.deuda === undefined || q.deuda !== u.eq, sitioDeuda = u => libre(u.x, u.z, -1, 0.3, u.w) && !(u.w === 1 && Math.abs(u.z) < 1.3) && !MUNDOS[u.w].bocas.some(b => dist(b, u) < DEUDA.lejos) && !PUESTO.some(q => dist(q, u) < DEUDA.puesto);
+  const acreedor = (e, u) => p.u.find(o => o.eq === e && activo(o)) || p.u.find(o => o.eq === e) || p.u.find(o => o.eq !== u.eq);
+  function vencer(u) { const acr = u.acr ?? -1, n = u.carga.length; u.debe = 0; if (u.escudo > 0) { di('quiebra', { u, acr, n: 0, seguro: 1 }); return; } di('quiebra', { u, acr, n, seguro: 0 }); soltar(u); u.lento = 2; recibe(u, { u: acreedor(acr, u), dano: DEUDA.dano * AGUANTE, x: u.x, z: u.z, dx: 0, dz: 0, T: { empuja: 0 } }); }
   const sembrar = (w, x, z, k, de) => p.productos.push({ id: p.prox++, w, k, x, z, t: 0, de: de || null });
   function brotar(w) { for (let i = 0; i < 14; i++) { const a = azar() * 7, r = 1.7 + azar() * 2.4, x = Math.cos(a) * r * 1.7, z = Math.sin(a) * r; if (libre(x, z, -1, 0.35, w) && !(w === 1 && Math.abs(z) < 1.3) && !p.productos.some(q => q.w === w && dist(q, { x, z }) < 0.8) && !MUNDOS[w].bocas.some(b => dist(b, { x, z }) < 1.1)) return sembrar(w, x, z, w * 3 + Math.floor(azar() * 3)); } }
   for (let w = 0; w < 4; w++) for (let i = 0; i < (w === mundo ? 6 : 5) + (NE > 2 ? 3 : 0); i++) brotar(w);
@@ -108,7 +116,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
       if (u.carga.some(k => k !== MEDICINA) && r.carga[u.eq] < TREN.cupo && t > -4 && t < fin) return t < TREN.entra ? ronda(u, 0, (u.z >= 0 ? 1 : -1) * 2, 3.4, 0.5) : { x: Math.max(-3.2, Math.min(3.2, u.x)), z: (u.z >= 0 ? 1 : -1) * 1.6, mision: true }; }
     if (u.w === 2 && !u.carga.includes(MEDICINA)) { const r = p.retos[2], falta = k => origen(k) === 2 && !(r.hay[u.eq] & 1 << k % 3); if (r.hace[u.eq] > 0) return u.carga.length < cupo(u) ? ronda(u, 0, s * 2.1, 1.7, 0.4) : null;
       if (u.carga.some(falta)) return { x: Math.max(-1.6, Math.min(1.6, u.x)), z: (u.z >= 0 ? 1 : -1) * 1.9, mision: true };
-      if (u.carga.length < cupo(u)) { const q = p.productos.filter(q => q.w === 2 && (q.k === MEDICINA || falta(q.k))).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (q) return { x: q.x, z: q.z, id: q.id, mision: true }; } }
+      if (u.carga.length < cupo(u)) { const q = p.productos.filter(q => q.w === 2 && suya(u, q) && (q.k === MEDICINA || falta(q.k))).sort((a, b) => dist(a, u) - dist(b, u))[0]; if (q) return { x: q.x, z: q.z, id: q.id, mision: true }; } }
     return null;
   }
   const resta = () => (continua ? 99 : p.quedan);   /* si la batalla sigue después de la pregunta, nadie corre a vender antes de tiempo */
@@ -126,14 +134,14 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     else if (otra >= 0) { const b = MUNDOS[u.w].bocas.filter(q => q.a === otra).sort((a, c) => dist(a, u) - dist(c, u))[0]; u.meta = { x: b.x, z: b.z, boca: otra }; }
     else if ((u.carga.length >= cupo(u)) || (u.carga.length && resta() < 5 + dist(u, casa) / 4) || (u.energia < u.max * 0.32 && u.quieto < 3)) u.meta = casa;
     else if (u.w % 3 === 0 && !p.retos[u.w].pausa && Math.hypot(u.x, u.z) < 9 && !p.u.some(o => o !== u && o.eq === u.eq && !o.humano && o.w === u.w && o.meta && o.meta.reto) && ((u.meta && u.meta.reto) || azar() < u.ia.tira * 0.35)) { if (!(u.meta && u.meta.reto) || dist(u, u.meta) < 0.9 || azar() < 0.25) for (let k = 0; k < 6; k++) { const a = azar() * 6.283, x = Math.cos(a) * 2.3, z = Math.sin(a) * 2.3; if (libre(x, z, u.eq, R + 0.1, u.w)) { u.meta = { x, z, reto: true }; break; } } }   /* va por el reto de la plaza */
-    else { let m = null, mv = -1e9; for (const q of p.productos) { if (q.w !== u.w) continue; let s = valor(q.k, u.w) * 2.4 - dist(u, q); if (p.u.some(o => o !== u && o.eq === u.eq && !o.humano && o.meta && o.meta.id === q.id)) s -= 5; if (s > mv) { mv = s; m = q; } }
+    else { let m = null, mv = -1e9; for (const q of p.productos) { if (q.w !== u.w || !suya(u, q)) continue; let s = valor(q.k, u.w) * 2.4 - dist(u, q); if (p.u.some(o => o !== u && o.eq === u.eq && !o.humano && o.meta && o.meta.id === q.id)) s -= 5; if (s > mv) { mv = s; m = q; } }
       u.meta = u.carga.length === 2 && mv < -3 ? casa : m || (u.carga.length ? casa : { x: (azar() - 0.5) * 5, z: (azar() - 0.5) * 7 }); }
     if (v && u.tiros >= 1 && azar() < u.ia.tira) { const T = TIPOS[u.tipo].tiro, D0 = dist(u, v), t = dist(u, v) / T.vel * 0.7, a = Math.atan2(v.z + v.vz * t - u.z, v.x + v.vx * t - u.x) + (azar() - 0.5) * 2 * u.ia.falla; lanzar(u, Math.cos(a), Math.sin(a), D0); }
     const ce = TIPOS[u.tipo].cerca; if (u.cargas && p.t > 4 && (!ce ? u.tipo !== 'lia' || u.carga.length < 2 : rivales(u).some(o => dist(o, u) < ce))) poder(u);
   }
-  function lanzar(u, x, z, hasta) { const pide = hasta || 0, carga = pide >= CARGADO; if (carga) hasta = pide - CARGADO;
+  function lanzar(u, x, z, hasta) { const pide = hasta || 0, carga = Math.min(3, Math.floor(pide / CARGADO)), C = ETAPAS[carga]; if (carga) hasta = pide - carga * CARGADO;
     if (u.tiros < 1 || u.espera > 0 || u.fuera || u.w < 0 || p.fin) return false; const l = Math.hypot(x, z); if (l < 1e-3) return false; x /= l; z /= l;
-    const T0 = TIPOS[u.tipo].tiro, T = carga ? { ...T0, dano: T0.dano * 5, radio: T0.radio * 1.5, alcance: T0.alcance * 1.2, empuja: T0.empuja * 1.6, carga: true } : T0, a = Math.atan2(z, x); u.tiros = Math.max(0, u.tiros - (carga ? 2 : 1)); u.espera = PAUSA; u.visto = 1; u.dx = x; u.dz = z; u.mira = 0.35;
+    const T0 = TIPOS[u.tipo].tiro, T = carga ? { ...T0, dano: T0.dano * C.dano, radio: T0.radio * C.radio, alcance: T0.alcance * C.alcance, empuja: T0.empuja * C.empuja, carga } : T0, a = Math.atan2(z, x); u.tiros = Math.max(0, u.tiros - (carga ? C.gasta : 1)); u.espera = PAUSA; u.visto = 1; u.dx = x; u.dz = z; u.mira = 0.35;
     for (let i = 0; i < T.n; i++) { const b = a + (i - (T.n - 1) / 2) * T.abre; p.paquetes.push({ id: p.prox++, w: u.w, u, eq: u.eq, tipo: u.tipo, x: u.x, z: u.z, dx: Math.cos(b), dz: Math.sin(b), queda: T.globo && hasta ? Math.max(1.2, Math.min(T.alcance, hasta)) : T.alcance, r: T.radio, dano: T.dano * SUAVE * (u.fuerte ? 1.5 : 1), dio: [], T }); const q = p.paquetes[p.paquetes.length - 1]; q.total = q.queda; }
     di('lanzar', { u, hasta: pide }); if (p.modo === 'sigue' && u.humano) p.acciones.push({ n: p.nAc++, t: p.t, k: 'l', x, z, hasta: pide }); return true;
   }
@@ -143,7 +151,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     if (u.tipo === 'kora') p.u.forEach(o => { if (o.eq === u.eq && !o.fuera) { o.rapido = 5; o.energia = Math.min(o.max, o.energia + 35 * AGUANTE); } });
     else if (u.tipo === 'tasa') rivales(u).forEach(o => { if (dist(o, u) < 6) { o.lento = 4; o.visto = 1; } });
     else if (u.tipo === 'infla') p.u.forEach(o => { if (o.eq !== u.eq) o.caro = 6; });
-    else if (u.tipo === 'lia') p.productos.forEach(q => { if (q.w === u.w && dist(q, u) < 7) q.va = u; });
+    else if (u.tipo === 'lia') p.productos.forEach(q => { if (q.w === u.w && suya(u, q) && dist(q, u) < 7) q.va = u; });
     else if (u.tipo === 'oferto') for (let i = 0; i < 3; i++) { const a = i * 2.094 + 0.6; let x = u.x + Math.cos(a) * 1.5, z = u.z + Math.sin(a) * 1.5; if (!libre(x, z, -1, 0.3, u.w)) { x = u.x; z = u.z; } sembrar(u.w, x, z, i < 1 ? p.demanda : u.w * 3 + Math.floor(azar() * 3), { x: u.x, z: u.z }); }
     else if (u.tipo === 'nilo') p.u.forEach(o => { if (o.eq === u.eq && !o.fuera) o.escudo = 45 * AGUANTE; });
     else if (u.tipo === 'mona') p.solo = { eq: u.eq, t: 4 };
@@ -155,27 +163,28 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   }
   /* Ítems de la tienda (tienda.js). Como los poderes: en una arena compartida, el efecto lo aplica quien manda */
   function usarItem(u, i) {
-    const it = ITEMS[i]; if (!it || u.fuera || u.w < 0 || p.fin) return false; if (it.id === 'dron' && !u.carga.length) return false;
+    const it = ITEMS[i]; if (!it || u.fuera || u.w < 0 || p.fin) return false; if (it.id === 'dron' && !u.carga.length) return false; if (it.id === 'deuda' && !u.lejos && !sitioDeuda(u)) return false;
     if (it.id === 'turbo') { u.turbo = u.fuerte = u.rapido = 10; u.tiros = CARGAS; }
     if (p.modo === 'sigue') { p.acciones.push({ n: p.nAc++, t: p.t, k: 'i', x: i }); di('item', { u, i, x: u.x, z: u.z }); return true; }
     di('item', { u, i, x: u.x, z: u.z });
-    if (it.id === 'burbuja' || it.id === 'choque') p.bombas.push({ id: it.id, u, eq: u.eq, w: u.w, x: u.x, z: u.z, t: 0.9 });
+    if (it.id === 'deuda') p.productos.push({ id: p.prox++, w: u.w, k: u.w * 3 + p.prox % 3, x: u.x, z: u.z, t: 0, de: null, deuda: u.eq, dura: DEUDA.dura });
+    else if (it.id === 'choque') p.bombas.push({ id: it.id, u, eq: u.eq, w: u.w, x: u.x, z: u.z, t: 0.9 });
     else if (it.id === 'dron') { const n = u.carga.length, v = u.carga.reduce((s, k) => s + (k === MEDICINA ? TALLER.vale : Math.max(3, valor(k, u.w))), 0), x = u.carga.filter(k => ajeno(k, u.w)).length; u.carga = []; p.marcador[u.eq] += v; if (u.humano) { p.propias += v; p.fuera += x; } if (activo(u)) { u.mia[0] += v; u.mia[1] += x; } di('vender', { u, v, n, x: 0 }); }
     else if (it.id === 'cosecha') for (let k = 0; k < 6; k++) { const a = k * 1.047 + 0.3; let x = u.x + Math.cos(a) * 1.9, z = u.z + Math.sin(a) * 1.9; if (!libre(x, z, -1, 0.3, u.w)) { x = u.x + Math.cos(a) * 0.9; z = u.z + Math.sin(a) * 0.9; } if (!libre(x, z, -1, 0.3, u.w)) { x = u.x; z = u.z; } sembrar(u.w, x, z, p.demanda, { x: u.x, z: u.z }); }
     else if (it.id === 'seguro') { u.energia = u.max; u.escudo = 140 * AGUANTE; u.lento = u.caro = 0; }
     return true;
   }
-  function estallar(b) { for (const v of p.u) { if (v.eq === b.eq || v.fuera || v.w !== b.w) continue; const d = dist(v, b) || 0.01; if (d > (b.id === 'choque' ? 6.5 : 5)) continue;
-    if (b.id === 'choque') recibe(v, { u: b.u, dano: 75 * AGUANTE, x: v.x, z: v.z, dx: (v.x - b.x) / d, dz: (v.z - b.z) / d, T: { empuja: 6 / EMPUJE } }); else if (!(v.escudo > 0)) { soltar(v); v.lento = 3; v.visto = 1; } } }
+  function estallar(b) { for (const v of p.u) { if (v.eq === b.eq || v.fuera || v.w !== b.w) continue; const d = dist(v, b) || 0.01; if (d > 6.5) continue;
+    recibe(v, { u: b.u, dano: 75 * AGUANTE, x: v.x, z: v.z, dx: (v.x - b.x) / d, dz: (v.z - b.z) / d, T: { empuja: 6 / EMPUJE } }); } }
   function soltar(u) { u.carga.splice(0).forEach(k => { for (let j = 0; j < 9; j++) { const a = azar() * 7, r = 0.5 + azar() * 0.9, x = u.x + Math.cos(a) * r, z = u.z + Math.sin(a) * r; if (libre(x, z, -1, 0.3, u.w)) return sembrar(u.w, x, z, k, { x: u.x, z: u.z }); } sembrar(u.w, u.x, u.z, k, { x: u.x, z: u.z }); }); }
   /* Gana el último equipo con vida. Con cuatro, los que se quedan sin vida salen y la batalla sigue */
   const caido = e => final && p.vidaMax > 0 && p.vida[e] <= 0, decidir = () => { const L = EQS.filter(e => !caido(e)); if (L.length < 2 && p.gana === null) { p.gana = L[0] ?? 0; p.cayo = true; } };
   function recibe(v, q) {
     if (p.modo === 'sigue' || v.fuera || caido(v.eq) || p.gana !== null) return;   /* los golpes los decide quien manda */
     let dano = q.dano; if (v.escudo > 0) { const e = Math.min(v.escudo, dano); v.escudo -= e; dano -= e; } if (final && p.vidaMax) { p.vida[v.eq] = Math.max(0, p.vida[v.eq] - Math.min(dano, v.energia) * (p.decide() ? FUERTE : 1) * (Math.max(...p.vida) - p.vida[v.eq] > p.vidaMax * 0.08 ? REMONTA : 1)); if (!p.vida[v.eq]) decidir(); } v.energia -= dano; v.quieto = 0; v.toque = 0.18; v.visto = 1; v.gx += q.dx * q.T.empuja * EMPUJE; v.gz += q.dz * q.T.empuja * EMPUJE; di('toque', { u: v, por: q.u, dano: Math.round(q.dano), x: q.x, z: q.z, ix: q.dx * q.T.empuja * EMPUJE, iz: q.dz * q.T.empuja * EMPUJE });
-    if (v.energia <= 0) { const n = v.carga.length; di('cansado', { u: v, por: q.u, n }); soltar(v); v.energia = 0; v.escudo = 0; v.fuera = 3; v.muertes++; v.meta = null; if (q.u.humano) p.cansados++; if (activo(q.u)) q.u.mia[2]++; }
+    if (v.energia <= 0) { const n = v.carga.length; di('cansado', { u: v, por: q.u, n }); soltar(v); v.energia = 0; v.escudo = 0; v.debe = 0; v.fuera = 3; v.muertes++; v.meta = null; if (q.u.humano) p.cansados++; if (activo(q.u)) q.u.mia[2]++; }
   }
-  function tomar(u, q) { u.carga.push(q.k); p.productos.splice(p.productos.indexOf(q), 1); u.piensa = Math.min(u.piensa, 0.05); di('tomar', { u, q }); }
+  function tomar(u, q) { u.carga.push(q.k); if (q.deuda !== undefined) { if (u.carga.length < cupo(u)) u.carga.push(q.k); u.debe = DEUDA.plazo; u.acr = q.deuda; di('deuda', { u, acr: q.deuda, n: u.carga.length }); } p.productos.splice(p.productos.indexOf(q), 1); u.piensa = Math.min(u.piensa, 0.05); di('tomar', { u, q }); }
   function vender(u) { const noti = u.carga.reduce((s, k) => s + (nueva(k) ? valor(k, u.w) : 0), 0), med = u.carga.filter(k => k === MEDICINA).length, v = u.carga.reduce((s, k) => s + valor(k, u.w), 0), n = u.carga.length, x = u.carga.filter(k => ajeno(k, u.w)).length; if (u.humano) p.fuera += x; if (activo(u)) { u.mia[0] += v; u.mia[1] += x; } u.carga = []; p.marcador[u.eq] += v; if (u.humano) p.propias += v; u.piensa = 0; di('vender', { u, v, n, x, med, noti }); }
   const abona = (u, v) => { p.marcador[u.eq] += v; if (u.humano) p.propias += v; if (activo(u)) u.mia[0] += v; };
   /* Sierra: se carga mientras está detenido; cuando sale, cada equipo cobra en la estación de llegada */
@@ -244,6 +253,8 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   function paso(dt, mando) {
     if (p.fin) return; p.t += dt; p.quedan -= dt; const sigue = p.modo === 'sigue';
     if (!sigue) for (let w = 0; w < 4; w++) if ((p.sale[w] -= dt) <= 0) { p.sale[w] = NE > 2 ? 0.6 : 0.95; if (p.productos.reduce((n, q) => n + (q.w === w), 0) < (NE > 2 ? 13 : 9)) brotar(w); }
+    for (const u of p.u) if (u.debe > 0) { if (sigue) u.debe = Math.max(0.05, u.debe - dt); else if (u.fuera) u.debe = 0; else if (!u.va && u.w >= 0 && (u.debe -= dt) <= 0) vencer(u); }
+    if (!sigue) p.productos = p.productos.filter(q => q.deuda === undefined || (q.dura -= dt) > 0);
     p.productos.forEach(q => { q.t += dt; if (sigue) return; if (q.va) { const d = dist(q, q.va); if (q.va.fuera || q.va.w !== q.w || q.va.carga.length >= cupo(q.va) || d < 0.5) q.va = null; else { q.x += (q.va.x - q.x) / d * 8 * dt; q.z += (q.va.z - q.z) / d * 8 * dt; } } if (!q.va && !libre(q.x, q.z, -1, 0.2, q.w)) { q.x += (0.01 - q.x) * dt; q.z += (q.z > 0 ? 1 : -1) * dt * 2; } });
     tren(dt, sigue); taller(dt, sigue); if (!sigue) { reto(0, dt); if (!final) reto(3, dt); if (!continua && p.quedan < 0.8 && !p.liquidado) liquidar(); }
     if (!sigue) p.bombas = p.bombas.filter(b => (b.t -= dt) > 0 || estallar(b));
@@ -275,7 +286,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     if (sigue) {   /* recoger y vender se siente al instante; quien manda lo confirma */
       const u = p.u[0]; for (const q of p.productos) if (q.tomado && p.t - q.tomado > 1.2) q.tomado = 0;
       if (!u.fuera && u.w >= 0) {
-        if (u.carga.length < cupo(u) && !(p.solo && p.solo.eq !== u.eq)) { const q = p.productos.find(q => !q.tomado && q.w === u.w && q.t > 0.45 && dist(q, u) < 0.85); if (q) { q.tomado = p.t; u.carga = u.carga.concat(q.k); p.acciones.push({ n: p.nAc++, t: p.t, k: 't', x: q.id }); di('tomar', { u, q }); } }
+        if (u.carga.length < cupo(u) && !(p.solo && p.solo.eq !== u.eq)) { const q = p.productos.find(q => !q.tomado && suya(u, q) && q.w === u.w && q.t > 0.45 && dist(q, u) < 0.85); if (q) { q.tomado = p.t; u.carga = u.carga.concat(q.k); p.acciones.push({ n: p.nAc++, t: p.t, k: 't', x: q.id }); di('tomar', { u, q }); } }
         if (u.carga.length && dist(u, PUESTO[0]) < RADIO_PUESTO && p.t > (p.vendi || 0)) { p.vendi = p.t + 0.4; p.acciones.push({ n: p.nAc++, t: p.t, k: 'v', x: 0 }); }
       }
     }
@@ -283,7 +294,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
        En ese lapso llega el aviso de otro estudiante que lo tocó antes */
     if (p.modo === 'manda') for (const q of p.productos.slice()) if (q.quien && p.t - q.pide > ESPERA) { const u = q.quien; q.quien = null; if (!u.fuera && u.w === q.w && u.carga.length < cupo(u) && !(p.solo && p.solo.eq !== u.eq)) tomar(u, q); }
     if (!sigue) for (const u of p.u) { if (u.fuera || u.w < 0) continue;
-      if (u.carga.length < cupo(u) && !(p.solo && p.solo.eq !== u.eq)) { const q = p.productos.find(q => q.w === u.w && q.t > 0.45 && dist(q, u) < 0.85); if (q && p.modo !== 'manda') tomar(u, q); else if (q && !u.lejos) { if (!q.quien || q.quien.fuera || dist(q, q.quien) > 1.6) { q.quien = u; q.pide = p.t; } }
+      if (u.carga.length < cupo(u) && !(p.solo && p.solo.eq !== u.eq)) { const q = p.productos.find(q => q.w === u.w && suya(u, q) && q.t > 0.45 && dist(q, u) < 0.85); if (q && p.modo !== 'manda') tomar(u, q); else if (q && !u.lejos) { if (!q.quien || q.quien.fuera || dist(q, q.quien) > 1.6) { q.quien = u; q.pide = p.t; } }
         else if (q && (!q.quien || q.quien.fuera)) { q.quien = u; q.pide = p.t + 0.1; } }
       if (u.carga.length && dist(u, PUESTO[u.eq]) < RADIO_PUESTO) vender(u);
     }
@@ -295,15 +306,15 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     activo, cargarRival, entrar,
     lanza(u, x, z, hasta) { const n = p.paquetes.length; u.tiros = CARGAS; u.espera = 0; if (!lanzar(u, x, z, hasta)) return false;
       for (const q of p.paquetes.slice(n)) { const d = Math.min(q.T.vel * ADELANTA, q.queda * 0.5), a = { x: q.x + q.dx * d, z: q.z + q.dz * d }; if (!tapa({ x: q.x, z: q.z, w: u.w }, a, u.eq)) { q.x = a.x; q.z = a.z; q.queda -= d; } } return true; },   /* salió hace un instante: ya va en camino */
-    toma(u, id) { const q = p.productos.find(q => q.id === id); if (q && q.w === u.w && u.carga.length < cupo(u) && Math.hypot(q.x - u.tx, q.z - u.tz) < 2.6 && !(p.solo && p.solo.eq !== u.eq)) tomar(u, q); },
+    toma(u, id) { const q = p.productos.find(q => q.id === id); if (q && q.w === u.w && suya(u, q) && u.carga.length < cupo(u) && Math.hypot(q.x - u.tx, q.z - u.tz) < 2.6 && !(p.solo && p.solo.eq !== u.eq)) tomar(u, q); },
     vende(u) { if (u.carga.length && Math.hypot(u.tx - PUESTO[u.eq].x, u.tz - PUESTO[u.eq].z) < 3.4) vender(u); },
     usa(u) { u.cargas = 1; return poder(u); }, item: usarItem,
     ver(k, d) { p.eventos.push({ k, w: d.u.w, ...d }); }
   };
   /* Retomar: cada quien donde estaba, con lo que llevaba; el tren, el taller y los productos siguen igual */
   if (antes && !final) {
-    p.productos = antes.productos.filter(q => !q.tomado).map(q => ({ id: q.id, w: q.w, k: q.k, x: q.x, z: q.z, t: 1, de: null })); p.prox = antes.prox; p.retos = antes.retos.map(r => ({ ...r }));
-    for (const u of p.u) { const a = antes.u.find(o => o.s === u.s); if (!a) continue; const w = a.va ? a.va.a : a.w; u.w = w < 0 ? 0 : w; if (a.fuera) continue; u.x = u.x0 = u.tx = a.va ? a.va.x : a.x; u.z = u.z0 = u.tz = a.va ? a.va.z : a.z; u.sale = true; u.dx = a.dx; u.dz = a.dz; u.carga = a.carga.slice(); u.energia = Math.max(0.35, a.energia / a.max) * u.max; u.tiros = Math.max(3, a.tiros); u.regreso = a.regreso; }
+    p.productos = antes.productos.filter(q => !q.tomado).map(q => ({ id: q.id, w: q.w, k: q.k, x: q.x, z: q.z, t: 1, de: null, ...(q.deuda === undefined ? {} : { deuda: q.deuda, dura: q.dura }) })); p.prox = antes.prox; p.retos = antes.retos.map(r => ({ ...r }));
+    for (const u of p.u) { const a = antes.u.find(o => o.s === u.s); if (!a) continue; const w = a.va ? a.va.a : a.w; u.w = w < 0 ? 0 : w; if (a.fuera) continue; u.x = u.x0 = u.tx = a.va ? a.va.x : a.x; u.z = u.z0 = u.tz = a.va ? a.va.z : a.z; u.sale = true; u.dx = a.dx; u.dz = a.dz; u.carga = a.carga.slice(); u.energia = Math.max(0.35, a.energia / a.max) * u.max; u.tiros = Math.max(3, a.tiros); u.regreso = a.regreso; u.debe = a.debe || 0; u.acr = a.acr; }
     p.vista = p.u[0].w;
   }
   p.decide = () => final && p.vidaMax > 0 && p.quedan <= previsto * DECIDE;
@@ -312,7 +323,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
   return Object.assign(p, { red, paso, caido, decidir, seVe: v => v.w === p.vista && ((NE > 2 && caido(0)) || seVe(v, 0)), aqui: q => (q.en ?? q.w) === p.vista && !q.tomado, libre, rumbo, poder: () => poder(p.u[0]),
     item(id) { if (!(p.bolsa[id] > 0) || !usarItem(p.u[0], ITEMS.findIndex(x => x.id === id))) return false; p.bolsa[id]--; return true; }, lanzar: (x, z, hasta) => lanzar(p.u[0], x, z, hasta),
     /* sin apuntar: al rival más cercano; si no hay, hacia donde mira */
-    lanzarSolo(mas = 0) { const u = p.u[0]; if (u.w < 0) return false; const v = blanco(u, 1.5); if (!v) return lanzar(u, u.dx, u.dz, mas); const t = dist(u, v) / TIPOS[u.tipo].tiro.vel * 0.6; return lanzar(u, v.x + v.vx * t - u.x, v.z + v.vz * t - u.z, dist(u, v) + mas); }, blanco: () => blanco(p.u[0]) });
+    lanzarSolo(mas = 0) { const u = p.u[0]; if (u.w < 0) return false; const et = ETAPAS[Math.min(3, Math.floor(mas / CARGADO))], v = blanco(u, 1.5 + (et ? TIPOS[u.tipo].tiro.alcance * (et.alcance - 1) : 0)); if (!v) return lanzar(u, u.dx, u.dz, mas); const t = dist(u, v) / TIPOS[u.tipo].tiro.vel * 0.6; return lanzar(u, v.x + v.vx * t - u.x, v.z + v.vz * t - u.z, dist(u, v) + mas); }, blanco: () => blanco(p.u[0]) });
 }
 /* Unos tres minutos de arena en total, repartidos entre las preguntas */
 export const segundosPorRonda = n => Math.round(Math.max(18, Math.min(40, 200 / Math.max(1, n))));

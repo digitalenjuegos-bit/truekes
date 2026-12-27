@@ -5,7 +5,8 @@ export const CON_EFK = ['kora', 'tasa', 'chispa', 'arancel', 'infla', 'lia', 'of
 const guion = src => new Promise((ok, mal) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => mal(new Error('no llegó ' + src)); document.head.append(s); });
 /* el saco de Oferto vuela en arco */
 const altura = q => 0.78 + (q.T.globo ? Math.sin(Math.max(0, Math.min(1, 1 - q.queda / q.total)) * Math.PI) * 2.2 : 0);
-const ITEM = ['burbuja', 'choque', 'dron', 'cosecha', 'seguro', 'turbo'].map(k => 'item_' + k).concat(['abre', 'halo', 'fuerte', 'compra', 'polvo'].map(k => 'tienda_' + k), ['boom', 'gigante', 'fuego', 'viento'].map(k => 'cine_' + k));
+const CRECE = [1, 1.5, 2.2, 3];   /* tamaño de la ráfaga en cada etapa de carga */
+const ITEM = ['choque', 'dron', 'cosecha', 'seguro', 'turbo'].map(k => 'item_' + k).concat(['abre', 'halo', 'fuerte', 'compra', 'polvo'].map(k => 'tienda_' + k), ['boom', 'gigante', 'fuego', 'viento'].map(k => 'cine_' + k));
 export async function crearEfk(renderer, camera, quieto = () => true) {
   try {
     if (!window.effekseer) await guion(AQUI + 'effekseer.min.js'); const E = window.effekseer;
@@ -19,7 +20,7 @@ export async function crearEfk(renderer, camera, quieto = () => true) {
       tiene: k => CON_EFK.includes(k),
       lanza(n, x, y, z, giro = 0, esc = 1) { if (c.getRestInstancesCount() < (n.startsWith('sale') ? 1200 : 500)) return null; const h = c.play(F[n], x, y, z); if (!h) return null; h.setRotation(0, giro, 0); if (esc !== 1) h.setScale(esc, esc, esc); sueltos.push(h); if (sueltos.length > 60) sueltos = sueltos.filter(o => o.exists); return h; },
       /* la ráfaga acompaña a cada paquete; al desaparecer el paquete deja de brotar y se apaga sola */
-      siguen(L) { const ya = new Set(); for (const q of L) { if (!api.tiene(q.tipo)) continue; ya.add(q.id); const y = altura(q); let h = tiros.get(q.id); if (!h) { h = c.play(F['tiro_' + q.tipo], q.x, y, q.z); if (!h) continue; tiros.set(q.id, h); } h.setLocation(q.x, y, q.z); if (q.T.crece) { const g = Math.max(0.6, Math.min(1.5, q.r * 2)); h.setScale(g, g, g); } h.setRotation(0, Math.atan2(q.dx, q.dz), 0); } for (const [k, h] of tiros) if (!ya.has(k)) { h.stopRoot(); tiros.delete(k); } },
+      siguen(L) { const ya = new Set(); for (const q of L) { if (!api.tiene(q.tipo)) continue; ya.add(q.id); const y = altura(q); let h = tiros.get(q.id); if (!h) { h = c.play(F['tiro_' + q.tipo], q.x, y, q.z); if (!h) continue; tiros.set(q.id, h); } h.setLocation(q.x, y, q.z); if (q.T.crece || q.T.carga) { const g = (q.T.crece ? Math.max(0.6, Math.min(1.5, q.r * 2)) : 1) * (q.T.carga ? CRECE[q.T.carga] : 1); h.setScale(g, g, g); } h.setRotation(0, Math.atan2(q.dx, q.dz), 0); } for (const [k, h] of tiros) if (!ya.has(k)) { h.stopRoot(); tiros.delete(k); } },
       limpiar() { c.stopAll(); tiros.clear(); sueltos = []; },
       cuadro(dt, camara = camera) { if (dt > 0) c.update(Math.min(4, dt * 60)); c.setProjectionMatrix(camara.projectionMatrix.elements); c.setCameraMatrix(camara.matrixWorldInverse.elements); renderer.resetState(); c.draw(); renderer.resetState(); },
       get libres() { return c.getRestInstancesCount(); }, get ms() { return [c.getUpdateTime(), c.getDrawTime()]; }

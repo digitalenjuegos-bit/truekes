@@ -237,3 +237,8 @@ body:has(#tkGuia:not([hidden])) .tk-equipo { visibility: hidden; }
 .tapa-chat .tk-planb, .tapa-chat .tk-plan, .tactil:not(.en-tienda):has(.tk-plan:not([hidden])) .tk-planb { visibility: hidden; }
 @media (min-width: 901px) and (min-height: 461px) { .tk-guia.izq { left: 205px; top: 118px; } }
 .tk-regiones[hidden] { display: none !important; }
+
+/* Deuda a plazo: cuenta regresiva sobre quien la tomó */
+.tk-nom .debe { position: absolute; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 2px 8px; border-radius: 9px; background: #c9203f; border: 2px solid #fff; color: #fff; font-size: 15px; font-weight: 900; line-height: 17px; white-space: nowrap; } .tk-nom .debe[hidden] { display: none; }
+/* Anillo de carga: un color por etapa */
+#tkCarga { background: conic-gradient(var(--e, #ffffff) var(--c, 0deg), rgba(20,30,60,.35) 0); } #tkCarga[data-n="1"] { --e: #5fd4ff; } #tkCarga[data-n="2"] { --e: #ffd23c; }

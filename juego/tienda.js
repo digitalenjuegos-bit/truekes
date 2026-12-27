@@ -7,7 +7,7 @@
 export const SEGUNDOS = 20, MINUTO = 180, CUPO_ITEMS = 2, POR_ACIERTO = 2;
 /* El orden viaja por la red (red.js): agregar solo al final */
 export const ITEMS = [
-  { id: 'burbuja', nombre: 'Burbuja especulativa', precio: 16, stock: 1, color: '#ff6fc4', desc: 'Crece y estalla: los rivales cercanos sueltan todo lo que llevan', eco: 'Cuando una burbuja estalla, muchos pierden lo que tenían.' },
+  { id: 'deuda', nombre: 'Deuda a plazo', precio: 16, stock: 1, color: '#d8407a', desc: 'Deja una trampa: el rival la ve como un producto. Gana 2, pero en 5 segundos pierde todo y energía', eco: 'Endeudarse es fácil hoy; lo difícil llega cuando la deuda vence.' },
   { id: 'choque', nombre: 'Choque de oferta', precio: 24, stock: 1, color: '#ff8a1c', potente: true, desc: 'Llueven cajas: golpe muy fuerte a los rivales cercanos', eco: 'Un choque de oferta golpea a todo el mercado a la vez.' },
   { id: 'dron', nombre: 'Dron exportador', precio: 10, stock: 2, color: '#2fb8ff', desc: 'Vende al instante lo que llevas, a 3 puntos por producto', eco: 'Exportar abre un mercado más grande.' },
   { id: 'cosecha', nombre: 'Cosecha récord', precio: 12, stock: 1, color: '#f2b51c', desc: 'Aparecen a tu alrededor seis productos que valen doble', eco: 'Una buena cosecha aumenta la oferta.' },

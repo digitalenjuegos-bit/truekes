@@ -15,22 +15,22 @@ const signo = yo => (miEq(yo) % 2 ? -1 : 1);
 const gala = u => (u.aporte || 0) * 100 + (u.nivel || 0) * 10 + (u.racha || 0);   /* vida que aporta, puesto y racha, en un número */
 export function escribirFoto(p, { yo, turno, epoca, seq }) {
   const g = signo(yo), U = p.u.slice().sort((a, b) => a.s - b.s), pos = (x, z) => r2(x * g) + ',' + r2(z * g);
-  const u = U.map(u => [u.w, pos(u.x, u.z), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), Math.round(u.energia), Math.round(u.escudo), r1(u.fuera), r1(u.lento), r1(u.rapido), r1(u.caro), r1(u.fuerte), u.carga.map(k => k.toString(36)).join(''), u.mia.join(','), u.muertes, gala(u)].join(',')).join(';');
-  const q = p.productos.map(q => q.id.toString(36) + '.' + q.w + q.k.toString(36) + c36((q.x * g + 14) * 10, 2) + c36((q.z * g + 14) * 10, 2)).join(',');
+  const u = U.map(u => [u.w, pos(u.x, u.z), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), Math.round(u.energia), Math.round(u.escudo), r1(u.fuera), r1(u.lento), r1(u.rapido), r1(u.caro), r1(u.fuerte), u.carga.map(k => k.toString(36)).join(''), u.mia.join(','), u.muertes, gala(u), r1(u.debe || 0), u.cg || 0].join(',')).join(';');
+  const q = p.productos.map(q => q.id.toString(36) + '.' + q.w + q.k.toString(36) + c36((q.x * g + 14) * 10, 2) + c36((q.z * g + 14) * 10, 2) + (q.deuda === undefined ? '' : eqV(yo, q.deuda) + c36(q.dura, 1))).join(',');
   const b = p.barreras.map(b => [b.id, pos(b.x, b.z), b.w, b.d, eqV(yo, b.eq), r1(b.t), b.en].join(',')).join(';'), z = p.zonas.map(z => [z.id, z.w, pos(z.x, z.z), z.r, eqV(yo, z.eq), r1(z.t), z.cura ? 1 : 0].join(',')).join(';');
   p.diario = p.diario.filter(e => p.t - e.t < VENTANA);
   const e = p.diario.map(e => { const s = e.u.s, c = e.n + ',' + e.k[0] + (e.k === 'cansado' ? 'a' : ''); 
     return e.k === 'lanzar' ? [c, s, pos(e.ux, e.uz), r2(e.dx * g), r2(e.dz * g), r1(e.hasta)].join(',') : e.k === 'toque' ? [c, s, e.por.s, e.dano, pos(e.x, e.z), r1(e.ix * g), r1(e.iz * g)].join(',')
-      : e.k === 'cansado' ? [c, s, e.por.s, e.cuantos || 0].join(',') : e.k === 'entra' ? [c, s, e.a].join(',') : e.k === 'vender' ? [c, s, e.v, e.cuantos || 0, e.x, e.med || 0, e.noti || 0].join(',') : e.k === 'item' ? [c, s, e.i].join(',') : e.k === 'reto' ? [c, s, e.r].join(',') : e.k === 'sube' || e.k === 'gana' ? [c, s, e.v].join(',') : e.k === 'aporta' ? [c, s, e.i].join(',') : e.k === 'hecha' ? [c, s].join(',') : e.k === 'poder' ? [c, s].join(',') : e.k === 'tomar' ? [c.replace(',t', ',o'), s].join(',') : ''; }).filter(Boolean).join(';');
+      : e.k === 'cansado' ? [c, s, e.por.s, e.cuantos || 0].join(',') : e.k === 'entra' ? [c, s, e.a].join(',') : e.k === 'vender' ? [c, s, e.v, e.cuantos || 0, e.x, e.med || 0, e.noti || 0].join(',') : e.k === 'item' ? [c, s, e.i].join(',') : e.k === 'reto' ? [c, s, e.r].join(',') : e.k === 'sube' || e.k === 'gana' ? [c, s, e.v].join(',') : e.k === 'aporta' ? [c, s, e.i].join(',') : e.k === 'hecha' ? [c, s].join(',') : e.k === 'deuda' || e.k === 'quiebra' ? [c, s, eqV(yo, Math.max(0, e.acr)), e.cuantos || 0, e.seguro ? 1 : 0].join(',') : e.k === 'poder' ? [c, s].join(',') : e.k === 'tomar' ? [c.replace(',t', ',o'), s].join(',') : ''; }).filter(Boolean).join(';');
   return [yo, epoca, seq, turno, p.marcador[eqV(yo, 0)], dos(yo, p.marcador).slice(1).join(','), u, q, b, z, p.solo ? eqV(yo, p.solo.eq) + ',' + r1(p.solo.t) : '', e, p.retos.map((r, w) => (w === 1 ? [r2(r.t), r.dir * g, r.lado * g, ...dos(yo, r.carga), ...dos(yo, r.cobro)] : w === 2 ? [...dos(yo, r.hay), ...dos(yo, r.hace).map(r1)] : [r.eq < 0 ? -1 : eqV(yo, r.eq), r2(r.v), r1(r.pausa)]).join(',')).join(';'), p.vidaMax ? [...dos(yo, p.vida).map(Math.round), ...dos(yo, p.bono).map(b => +b.toFixed(3))].join(',') : ''].join('|');
 }
 const partir = (t, s) => (t ? t.split(s) : []);
 export function leerFoto(txt) {
   const a = String(txt || '').split('|'); if (a.length < 12) return null; const f = { de: N(a[0]), epoca: N(a[1]), seq: N(a[2]), turno: a[3], m: [N(a[4]), ...a[5].split(',').map(N)] };
   if (!(f.de >= 0 && f.de < 12) || !Number.isFinite(f.epoca) || !Number.isFinite(f.seq)) return null;
-  f.u = partir(a[6], ';').map(t => { const b = t.split(','), n = b.map(N); return { w: n[0], x: n[1], z: n[2], vx: n[3], vz: n[4], dx: n[5], dz: n[6], energia: n[7], escudo: n[8], fuera: n[9], lento: n[10], rapido: n[11], caro: n[12], fuerte: n[13], carga: (b[14] || '').split('').map(d36), mia: [n[15], n[16], n[17]], muertes: n[18], gala: n[19] || 0 }; });
+  f.u = partir(a[6], ';').map(t => { const b = t.split(','), n = b.map(N); return { w: n[0], x: n[1], z: n[2], vx: n[3], vz: n[4], dx: n[5], dz: n[6], energia: n[7], escudo: n[8], fuera: n[9], lento: n[10], rapido: n[11], caro: n[12], fuerte: n[13], carga: (b[14] || '').split('').map(d36), mia: [n[15], n[16], n[17]], muertes: n[18], gala: n[19] || 0, debe: n[20] || 0, cg: n[21] || 0 }; });
   if ((f.u.length !== 6 && f.u.length !== 12) || f.m.length !== f.u.length / 3 || f.u.some(u => !Number.isFinite(u.x) || !Number.isFinite(u.muertes))) return null;
-  f.q = partir(a[7], ',').map(t => { const [id, r] = t.split('.'); return { id: d36(id), w: N(r[0]), k: d36(r[1]), x: d36(r.slice(2, 4)) / 10 - 14, z: d36(r.slice(4, 6)) / 10 - 14 }; });
+  f.q = partir(a[7], ',').map(t => { const [id, r] = t.split('.'); return { id: d36(id), w: N(r[0]), k: d36(r[1]), x: d36(r.slice(2, 4)) / 10 - 14, z: d36(r.slice(4, 6)) / 10 - 14, ...(r.length > 7 ? { deuda: N(r[6]), dura: d36(r[7]) } : {}) }; });
   f.b = partir(a[8], ';').map(t => { const n = t.split(',').map(N); return { id: n[0], x: n[1], z: n[2], w: n[3], d: n[4], eq: n[5], t: n[6], en: n[7] }; });
   f.z = partir(a[9], ';').map(t => { const n = t.split(',').map(N); return { id: n[0], w: n[1], x: n[2], z: n[3], r: n[4], eq: n[5], t: n[6], cura: !!n[7] }; });
   f.solo = a[10] ? { eq: N(a[10].split(',')[0]), t: N(a[10].split(',')[1]) } : null; f.e = partir(a[11], ';').map(t => { const b = t.split(','); return { n: N(b[0]), k: b[1], a: b.slice(2).map(N) }; });
@@ -39,11 +39,11 @@ export function leerFoto(txt) {
 }
 export function escribirMio(p, { yo, turno, seq }) {
   const u = p.u[0], g = signo(yo); p.acciones = p.acciones.filter(a => p.t - a.t < VENTANA);
-  return [turno, seq, u.w, r2(u.x * g), r2(u.z * g), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), u.va ? u.va.a : '', u.muertes, u.fuera ? 1 : 0, p.rival ? 1 : 0, p.acciones.map(a => a.n + ':' + a.k + (a.k === 'l' ? ':' + r2(a.x * g) + ':' + r2(a.z * g) + ':' + r1(a.hasta) : a.k === 'p' ? '' : ':' + a.x)).join(';'), gala(u)].join('|');
+  return [turno, seq, u.w, r2(u.x * g), r2(u.z * g), r1(u.vx * g), r1(u.vz * g), r2(u.dx * g), r2(u.dz * g), u.va ? u.va.a : '', u.muertes, u.fuera ? 1 : 0, p.rival ? 1 : 0, p.acciones.map(a => a.n + ':' + a.k + (a.k === 'l' ? ':' + r2(a.x * g) + ':' + r2(a.z * g) + ':' + r1(a.hasta) : a.k === 'p' ? '' : ':' + a.x)).join(';'), gala(u), u.cg || 0].join('|');
 }
 export function leerMio(txt) {
   const a = String(txt || '').split('|'); if (a.length < 14) return null; const n = a.map(N);
-  return { turno: a[0], seq: n[1], w: n[2], x: n[3], z: n[4], vx: n[5], vz: n[6], dx: n[7], dz: n[8], va: a[9] === '' ? -1 : n[9], muertes: n[10], fuera: !!n[11], rival: !!n[12], gala: n[14] || 0, ac: partir(a[13], ';').map(t => { const b = t.split(':'); return { n: N(b[0]), k: b[1], x: N(b[2]), z: N(b[3]), hasta: N(b[4]) }; }) };
+  return { turno: a[0], seq: n[1], w: n[2], x: n[3], z: n[4], vx: n[5], vz: n[6], dx: n[7], dz: n[8], va: a[9] === '' ? -1 : n[9], muertes: n[10], fuera: !!n[11], rival: !!n[12], gala: n[14] || 0, cg: Math.max(0, Math.min(3, n[15] || 0)), ac: partir(a[13], ';').map(t => { const b = t.split(':'); return { n: N(b[0]), k: b[1], x: N(b[2]), z: N(b[3]), hasta: N(b[4]) }; }) };
 }
 
 /* ══════════ Poner en la arena lo que llega ══════════ */
@@ -52,14 +52,14 @@ export function aplicarFoto(p, f, yo, m) {   /* m = memoria del turno: { ev, mia
   const g = signo(yo), de = s => p.u.find(u => u.s === s), me = p.u[0], primera = !m.lista, ne = p.equipos; if (f.u.length !== p.u.length) return;
   p.marcador = dos(yo, f.m); if (f.v && p.vidaMax) { p.vida = dos(yo, f.v.slice(0, ne)); if (f.v.length >= ne * 2) p.bono = dos(yo, f.v.slice(ne, ne * 2)); p.decidir(); if (p.gana !== null) p.fin = true; } p.solo = f.solo ? { eq: eqV(yo, f.solo.eq), t: f.solo.t } : null;
   f.u.forEach((q, s) => {
-    const u = de(s); Object.assign(u, { energia: q.energia, escudo: q.escudo, lento: q.lento, rapido: q.rapido, caro: q.caro, carga: q.carga });
+    const u = de(s); Object.assign(u, { energia: q.energia, escudo: q.escudo, lento: q.lento, rapido: q.rapido, caro: q.caro, carga: q.carga, debe: q.debe });
     if (q.muertes > u.muertes && q.fuera > 0.2) { u.fuera = q.fuera; u.va = null; if (u === me && u.w < 0) u.w = p.vista; } u.muertes = Math.max(u.muertes, q.muertes); if (!q.fuera && u.fuera && u !== me) u.fuera = Math.min(u.fuera, 0.02);
     if (u === me) { u.fuerte = Math.max(u.fuerte, q.fuerte); if (!primera) { p.propias += Math.max(0, q.mia[0] - m.mia[0]); p.fuera += Math.max(0, q.mia[1] - m.mia[1]); p.cansados += Math.max(0, q.mia[2] - m.mia[2]); } m.mia = q.mia; u.mia = q.mia.slice(); return; }
-    galaDe(u, q.gala); u.fuerte = q.fuerte; u.mia = q.mia; if (u.fuera || u.va) return;
+    galaDe(u, q.gala); u.cg = q.cg; u.fuerte = q.fuerte; u.mia = q.mia; if (u.fuera || u.va) return;
     if (q.w >= 0 && q.w !== u.w) { u.w = q.w; u.x = u.x0 = q.x * g; u.z = u.z0 = q.z * g; } if (q.w < 0) return;
     u.tx = q.x * g; u.tz = q.z * g; u.vx = q.vx * g; u.vz = q.vz * g; u.visto_t = 0; if (!u.mira) { u.dx = q.dx * g; u.dz = q.dz * g; } if (primera) { u.x = u.x0 = u.tx; u.z = u.z0 = u.tz; }
   });
-  const viejos = new Map(p.productos.map(q => [q.id, q])); p.productos = f.q.map(q => { const v = viejos.get(q.id), x = q.x * g, z = q.z * g; if (v) { v.x = x; v.z = z; v.k = q.k; v.w = q.w; return v; } return { id: q.id, w: q.w, k: q.k, x, z, t: primera ? 1 : 0, de: null }; });
+  const viejos = new Map(p.productos.map(q => [q.id, q])); p.productos = f.q.map(q => { const v = viejos.get(q.id), x = q.x * g, z = q.z * g; if (v) { v.x = x; v.z = z; v.k = q.k; v.w = q.w; return v; } return { id: q.id, w: q.w, k: q.k, x, z, t: primera ? 1 : 0, de: null, ...(q.deuda === undefined ? {} : { deuda: eqV(yo, q.deuda), dura: q.dura }) }; });
   if (!me.fuera) for (const q of p.productos) if (q.tomado && me.carga.length < (me.nivel >= 3 ? 4 : 3)) me.carga = me.carga.concat(q.k);   /* lo recogido que quien manda aún no confirma */
   p.barreras = f.b.map(b => ({ ...b, x: b.x * g, z: b.z * g, eq: eqV(yo, b.eq), m: 'barrera' })); p.zonas = f.z.map(z => ({ ...z, x: z.x * g, z: z.z * g, eq: eqV(yo, z.eq) }));
   if (f.r.length === 4) p.retos = f.r.map((n, w) => ({ eq: -1, v: 0, pausa: 0, ...(w === 1 ? { t: n[0], dir: n[1] * g, lado: n[2] * g, carga: dos(yo, n.slice(3, 3 + ne)), cobro: dos(yo, n.slice(3 + ne, 3 + ne * 2)) } : w === 2 ? { hay: dos(yo, n.slice(0, ne)), hace: dos(yo, n.slice(ne, ne * 2)) } : { eq: n[0] < 0 ? -1 : eqV(yo, n[0]), v: n[1], pausa: n[2] }) }));
@@ -70,6 +70,7 @@ export function aplicarFoto(p, f, yo, m) {   /* m = memoria del turno: { ev, mia
     else if (e.k === 'i') { if (u !== me) p.red.ver('item', { u, i: a[1], x: u.x, z: u.z }); }
     else if (e.k === 's' || e.k === 'g') p.red.ver(e.k === 's' ? 'sube' : 'gana', { u, v: a[1] });
     else if (e.k === 'a') p.red.ver('aporta', { u, i: a[1] });
+    else if (e.k === 'd' || e.k === 'q') { u.acr = eqV(yo, a[1]); p.red.ver(e.k === 'd' ? 'deuda' : 'quiebra', { u, acr: u.acr, n: a[2], seguro: a[3] }); }
     else if (e.k === 'h') p.red.ver('hecha', { u, w: 2 });
     else if (e.k === 'r') p.red.ver('reto', { u, r: a[1], w: a[1] });
     else if (e.k === 'e') { if (u !== me && u.w >= 0 && !u.va && !u.fuera) p.red.entrar(u, a[1]); }
@@ -81,7 +82,7 @@ export function aplicarFoto(p, f, yo, m) {   /* m = memoria del turno: { ev, mia
 }
 export function aplicarMio(p, d, s, yo, m, ahora) {   /* lo de otro estudiante, en el equipo que manda. m = { [lugar]: { t, seq, ac, rival } } */
   const u = p.u.find(o => o.s === s); if (!u || u.humano) return; const g = signo(yo), k = m[s] = m[s] || { seq: -1, ac: -1, rival: false }; k.t = ahora; if (!u.lejos) { u.lejos = true; u.tx = u.x; u.tz = u.z; u.meta = null; }
-  galaDe(u, d.gala); if (p.abonar) p.abonar();
+  galaDe(u, d.gala); u.cg = d.cg; if (p.abonar) p.abonar();
   if (d.rival && !k.rival) { k.rival = true; p.red.cargarRival(u.eq); }
   if (!u.fuera && !d.fuera && d.muertes === u.muertes) {
     if (d.va >= 0 && !u.va && u.w >= 0 && u.w !== d.va) p.red.entrar(u, d.va);

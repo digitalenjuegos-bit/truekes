@@ -7,7 +7,7 @@ import { JUEGO, FIREBASE_DB_URL, FIREBASE_ROOT, LS } from '../base/config.js';
 import * as Store from '../base/store.js';
 import { relojComun, salaPara } from '../base/sala.js';
 import { NOMBRES, HZ, duracion, componer } from './temas.js';
-import { salidaSonido, alPreparar } from './sonido.js';
+import { salidaSonido, alPreparar, tocarRock, pararRock, suenaRock } from './sonido.js';
 export const ANTES = 5000, VOL = { 1: 0.05, 2: 0.1, 3: 0.17 };   /* ANTES: margen para que la orden llegue a todos */
 const CADA = 3000, dormir = ms => new Promise(f => setTimeout(f, ms)), RUTA = FIREBASE_DB_URL.replace(/\/+$/, '') + '/' + FIREBASE_ROOT + '/juegos/' + JUEGO.id + '/sala/viva/op/musica.json';
 const leer = async () => { const r = await fetch(RUTA, { cache: 'no-store', signal: AbortSignal.timeout ? AbortSignal.timeout(6000) : undefined }); if (!r.ok) throw new Error(r.status); return r.json(); };
@@ -37,7 +37,7 @@ export function crearReproductor(hora) {
   alPreparar(() => { if (act && !fuente) sonar(); });
   setInterval(() => { const x = salidaSonido(); if (orden && sigue()) return sonar(); if (!x || !act || !NOMBRES[act.tema] || document.hidden || x.c.state !== 'running') return; if (!fuente) return sonar(); if (Math.abs(desvio()) > 0.04) { if (++fuera > 1) sonar(); } else fuera = 0; }, 700);
   return {
-    get orden() { return orden; }, get suenaTema() { return act ? act.tema : ''; }, get suena() { return !!fuente; }, desvio,
+    get orden() { return orden; }, hora: () => hora(), get suenaTema() { return act ? act.tema : ''; }, get suena() { return !!fuente; }, desvio,
     get lugar() { const x = salidaSonido(); return x && fuente && x.c.currentTime >= desde ? parte(punto + x.c.currentTime - desde, fuente.buffer.duration) : -1; }, get volumen() { return gan ? gan.gain.value : 0; },   /* solo para pruebas */
     poner(o) { orden = o; if (!o) { act = null; turno++; const x = salidaSonido(); if (x) soltar(x.c); return; } if (sigue()) sonar(); this.nivel(nivel);
       if (o.tema === 'auto') (async () => { for (const t of ['mercado', 'd1', 'd2', 'd3']) { const x = salidaSonido(); if (x) await partitura(t, x.c).catch(() => {}); await dormir(400); } })(); },   /* listos antes de que toquen */
@@ -68,7 +68,10 @@ export async function controlesMusica(sitio) {
   const etapas = v => { const i = Number(v.inicio) || 0; if (!i || v.estado === 'espera') return [0, 0, 0, 0]; const d = Number(v.dura) || 0, F = Number(v.final) || 0, b = Math.min((Number(v.dura0) || d) - F, F ? d - 40 : d); return [i, d ? i + b * 500 : 0, d && F ? i + b * 1000 : 0, v.estado === 'fin' ? f[3] || Math.round(hora() + ANTES) : 0].map(Math.round); };
   const vol = el('select'); vol.setAttribute('aria-label', 'Volumen de la música'); [[1, 'Volumen bajo'], [2, 'Volumen medio'], [3, 'Volumen alto']].forEach(([v, t]) => { const o = el('option', '', t); o.value = v; vol.append(o); }); vol.addEventListener('change', () => { m.vol = Number(vol.value); pide(false); });
   const oir = el('button', 'mu-aqui'); oir.type = 'button'; oir.addEventListener('click', () => { aqui = !aqui; pintar(); oyeAqui(); });
-  c.append(el('b', '', '🎵 Música'), ...temas, vol, oir, av); sitio.before(c);
+  /* El rock del escape sale solo con el video de cada estudiante; aquí se puede oír antes o ponerlo en los parlantes del aula */
+  const rk = el('button', 'mu-aqui', '🎸 Oír rock del escape'); rk.type = 'button'; rk.title = 'Suena solo en esta computadora. A los estudiantes les suena con el video del escape'; const verRk = () => { const s = suenaRock(); rk.textContent = s ? '⏹ Detener rock' : '🎸 Oír rock del escape'; rk.setAttribute('aria-pressed', s); if (mia) mia.nivel(s ? 0 : 1); }; let eraRk = false; setInterval(() => { if (suenaRock() !== eraRk) { eraRk = !eraRk; verRk(); } }, 300);
+  rk.addEventListener('click', async () => { if (suenaRock()) pararRock(); else { salidaSonido(true); await tocarRock(m.vol); } eraRk = suenaRock(); verRk(); });
+  c.append(el('b', '', '🎵 Música'), ...temas, vol, oir, rk, av); sitio.before(c);
   const orden = () => ({ id, tema: m.tema, vol: m.vol, t0, f }), pintar = () => { temas.forEach(b => b.setAttribute('aria-pressed', b.dataset.tema === m.tema)); vol.value = m.vol; vol.disabled = m.tema === 'no'; oir.textContent = aqui ? '🔊 Suena aquí' : '🔈 Oír aquí'; oir.setAttribute('aria-pressed', aqui); oir.hidden = m.tema === 'no'; };
   const oyeAqui = () => { if (!mia && aqui) { salidaSonido(true); mia = crearReproductor(() => hora()); } if (mia) mia.poner(aqui && m.tema !== 'no' ? orden() : null); };
   async function enviar() { if (!id) { pend = false; return; } try { const x = [id, m.tema, m.vol, Math.round(t0), ...(m.tema === 'auto' ? f : [])].join('|'); await Store.saveSalaCampo('op/musica', x); pend = false; av.textContent = ''; } catch (e) { pend = true; av.textContent = 'Sin conexión: se intentará otra vez.'; } }

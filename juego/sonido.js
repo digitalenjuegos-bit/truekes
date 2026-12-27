@@ -1,6 +1,7 @@
 /* Sonidos y música propios, sintetizados con Web Audio (sin archivos). Cada personaje tiene su lanzamiento, su golpe y su poder. */
 import { LS } from '../base/config.js';
 import { CORO, MEL } from './temas.js';
+import { componerRock, HZ as HZ_ROCK } from './rock.js';
 
 const listos = [];
 /* Para la música de la sala (musica.js): el contexto ya abierto y la salida general, que respeta el botón de silencio */
@@ -63,12 +64,18 @@ const GOLPE = { arancel: () => { tono(95, 0.26, { vol: 0.3, fin: 45 }); ruido(0.
 const golpe = () => { tono(190, 0.14, { tipo: 'triangle', vol: 0.18, fin: 70 }); ruido(0.08, { vol: 0.18, f: 1000 }); };
 /* a: qué tan cerca suena (0 a 1) */
 const con = (a, f) => { nivel = a; try { f(); } finally { nivel = 1; } };
+/* Rock del escape: se prepara antes de la batalla final y suena una sola vez con el video. espera = segundos hasta el próximo pulso común */
+let rock = null, rockYa = null; const VOL_ROCK = { 0: 0.17, 1: 0.08, 2: 0.14, 3: 0.2 };
+export function prepararRock() { if (!rock) rock = componerRock(() => new Promise(f => setTimeout(f, 12))).catch(() => { rock = null; return null; }); return rock; }
+export async function tocarRock(vol = 0, espera = 0) { const c = ac(), t0 = performance.now(); if (!c) return false; pararRock(0.05); const yo = rockYa = { f: null, g: null }, S = await prepararRock(); if (!S || rockYa !== yo) return false; const tarde = (performance.now() - t0) / 1000 - espera, b = c.createBuffer(1, S.length, HZ_ROCK); b.copyToChannel(S, 0); yo.f = c.createBufferSource(); yo.f.buffer = b; yo.g = c.createGain(); yo.g.gain.value = VOL_ROCK[vol] || VOL_ROCK[0]; yo.f.connect(yo.g).connect(sale); yo.f.onended = () => { if (rockYa === yo) rockYa = null; }; yo.f.start(c.currentTime + Math.max(0, -tarde), Math.max(0, tarde)); yo.en = performance.timeOrigin + performance.now() - tarde * 1000; return true; }
+export function pararRock(s = 0.35) { const r = rockYa; rockYa = null; if (!r || !r.f || !ctx) return; r.g.gain.setTargetAtTime(0, ctx.currentTime, s / 3); try { r.f.stop(ctx.currentTime + s * 1.5); } catch (e) {} }
+export const suenaRock = () => !!(rockYa && rockYa.f), inicioRock = () => rockYa ? rockYa.en || 0 : 0;   /* inicioRock: solo para pruebas */
 export const sonar = {
   /* Escenas: motores, explosiones y despegue */
   heli() { for (let i = 0; i < 58; i++) { const a = i * 0.095, k = Math.min(1, a / 1.4, (5.6 - a) / 1.6); ruido(0.07, { vol: 0.15 * k, f: 210, q: 0.9, a }); tono(82, 0.06, { vol: 0.1 * k, fin: 58, a }); } },
   boom(f = 1) { ruido(0.9, { vol: 0.3 * Math.min(1.3, f), f: 900, fin: 90, filtro: 'lowpass' }); tono(110, 0.55, { vol: 0.28, fin: 34 }); },
   gigante() { ruido(2.6, { vol: 0.42, f: 1500, fin: 60, filtro: 'lowpass' }); tono(90, 1.6, { vol: 0.34, fin: 26 }); ruido(1.6, { vol: 0.14, f: 300, a: 0.5, sube: 0.2 }); },
-  avion() { tono(70, 5.2, { tipo: 'sawtooth', vol: 0.05, fin: 190, a: 0.6, sube: 1.2, vib: 21 }); ruido(5.4, { vol: 0.08, f: 260, fin: 900, q: 0.8, a: 0.6, sube: 1.6 }); serie([392, 523, 659, 784, 1047], 0.13, 0.5, { tipo: 'triangle', vol: 0.12, a: 6.6 }); },
+  avion(rock) { tono(70, 5.2, { tipo: 'sawtooth', vol: 0.05, fin: 190, a: 0.6, sube: 1.2, vib: 21 }); ruido(5.4, { vol: 0.08, f: 260, fin: 900, q: 0.8, a: 0.6, sube: 1.6 }); if (!rock) serie([392, 523, 659, 784, 1047], 0.13, 0.5, { tipo: 'triangle', vol: 0.12, a: 6.6 }); },
   lanzar(tipo, a = 1) { con(a * 1.9, LANZA[tipo] || LANZA.kora); }, poder(tipo, a = 1) { con(a, PODER[tipo] || PODER.kora); }, choque(tipo, a = 1) { con(a * 1.7, GOLPE[tipo] || golpe); },
   cae(tipo, a = 1) { if (tipo === 'infla' || tipo === 'oferto') con(a, GOLPE[tipo]); else if (tipo === 'chispa') con(a * 0.6, () => metal(700, 0.12, 0.07)); },
   paso(a = 1) { con(a, () => { ruido(0.09, { vol: 0.26, f: 420 + Math.random() * 160, q: 0.8 }); }); },
@@ -77,12 +84,19 @@ export const sonar = {
   tienda() { [784, 988, 1175, 1568].forEach((f, i) => metal(f, 0.5, 0.06, i * 0.11)); },
   compra() { metal(1320, 0.14, 0.06); metal(1760, 0.4, 0.07, 0.09); ruido(0.08, { vol: 0.12, f: 3200, q: 1 }); }, devuelve() { tono(520, 0.12, { tipo: 'triangle', vol: 0.09, fin: 340 }); },
   item(id, a = 1) { con(a, () => {
-    if (id === 'burbuja') { tono(180, 0.88, { tipo: 'sine', vol: 0.16, fin: 760, vib: 13 }); ruido(0.3, { vol: 0.42, f: 2600, fin: 300, q: 0.7, a: 0.9 }); tono(900, 0.3, { tipo: 'triangle', vol: 0.12, fin: 160, a: 0.9 }); }
+    if (id === 'deuda') { ruido(0.1, { vol: 0.2, f: 420, q: 0.9 }); metal(880, 0.3, 0.05, 0.06); tono(220, 0.25, { tipo: 'triangle', vol: 0.1, fin: 160, a: 0.1 }); }
     else if (id === 'choque') { tono(880, 0.85, { tipo: 'sawtooth', vol: 0.05, fin: 170 }); for (let i = 0; i < 6; i++) { ruido(0.12, { vol: 0.24, f: 520 - i * 40, q: 0.9, a: 0.72 + i * 0.05 }); } tono(90, 0.7, { vol: 0.42, fin: 34, a: 0.9 }); ruido(0.7, { vol: 0.4, f: 900, fin: 110, q: 0.6, a: 0.9 }); }
     else if (id === 'dron') { tono(150, 0.9, { tipo: 'sawtooth', vol: 0.05, fin: 420, vib: 28 }); [1047, 1319, 1568, 2093].forEach((f, i) => metal(f, 0.3, 0.05, 0.25 + i * 0.08)); }
     else if (id === 'cosecha') { serie([523, 659, 784, 1047, 1319], 0.07, 0.2, { tipo: 'triangle', vol: 0.11 }); ruido(0.5, { vol: 0.12, f: 5200, q: 0.7 }); }
     else if (id === 'seguro') { serie([392, 494, 587, 784], 0.05, 0.6, { tipo: 'sine', vol: 0.11 }); metal(1175, 0.8, 0.05, 0.2); }
     else { tono(120, 0.6, { tipo: 'sawtooth', vol: 0.09, fin: 900 }); ruido(0.55, { vol: 0.2, f: 500, fin: 4200, q: 1 }); metal(1568, 0.3, 0.05, 0.5); } }); },
+  /* Deuda a plazo: monedas al recibirla, reloj mientras corre y golpe al vencer */
+  credito(a = 1) { con(a, () => { [1319, 1568, 2093].forEach((f, i) => metal(f, 0.3, 0.06, i * 0.07)); tono(330, 0.3, { tipo: 'sawtooth', vol: 0.05, fin: 180, a: 0.28 }); }); },
+  tic(fuerte) { tono(fuerte ? 1180 : 880, 0.06, { tipo: 'square', vol: 0.05 }); },
+  vence(a = 1) { con(a, () => { tono(520, 0.6, { tipo: 'sawtooth', vol: 0.08, fin: 90 }); ruido(0.45, { vol: 0.34, f: 1400, fin: 160, q: 0.7 }); tono(80, 0.5, { vol: 0.34, fin: 36, a: 0.04 }); [1568, 1175, 784].forEach((f, i) => metal(f, 0.25, 0.04, 0.12 + i * 0.09)); }); },
+  /* Carga por etapas: cada una suena más aguda y llena; al soltar, un golpe acorde */
+  etapa(n) { serie([[523, 659], [659, 880], [784, 1047, 1568]][n - 1], 0.05, 0.16 + n * 0.05, { tipo: 'triangle', vol: 0.08 + n * 0.02 }); if (n === 3) metal(2093, 0.5, 0.05, 0.12); },
+  soltar(n, a = 1) { con(a, () => { tono(140 + n * 20, 0.25 + n * 0.1, { tipo: 'sawtooth', vol: 0.05 + n * 0.03, fin: 50 }); ruido(0.18 + n * 0.1, { vol: 0.14 + n * 0.09, f: 2600, fin: 240, q: 0.7 }); }); },
   tren(a = 1) { con(a, () => { for (const [k, d] of [[0, 0.35], [0.45, 0.7]]) { tono(587, d, { tipo: 'triangle', vol: 0.1, a: k, vib: 5 }); tono(740, d, { tipo: 'triangle', vol: 0.08, a: k, vib: 5 }); ruido(d, { vol: 0.07, f: 2400, q: 1.2, a: k }); } for (let i = 0; i < 8; i++) ruido(0.1, { vol: 0.16, f: 380, q: 0.8, a: 1.1 + i * 0.17 }); }); },
   carga(a = 1) { con(a, () => { ruido(0.12, { vol: 0.25, f: 300, q: 0.8 }); tono(196, 0.12, { tipo: 'triangle', vol: 0.14 }); tono(392, 0.14, { tipo: 'triangle', vol: 0.1, a: 0.09 }); }); },
   mezcla(a = 1) { con(a, () => { tono(300, 0.22, { tipo: 'sine', vol: 0.13, fin: 620, vib: 16 }); ruido(0.2, { vol: 0.12, f: 1500, q: 1.2, a: 0.05 }); }); },
