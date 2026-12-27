@@ -1,8 +1,14 @@
 /* Sonidos y música propios, sintetizados con Web Audio (sin archivos). Cada personaje tiene su lanzamiento, su golpe y su poder. */
 import { LS } from '../base/config.js';
+import { CORO, MEL } from './temas.js';
 
+const listos = [];
+/* Para la música de la sala (musica.js): el contexto ya abierto y la salida general, que respeta el botón de silencio */
+export const salidaSonido = abrir => { if (abrir) ac(); return ctx ? { c: ctx, a: sale } : null; };
+export const alPreparar = f => { listos.push(f); if (ctx) ctx.addEventListener('statechange', () => { if (ctx.state === 'running') f(); }); };
 let ctx = null, sale = null, bajo = null, mudo = localStorage.getItem(LS + 'mudo') === '1', nivel = 1, nieve = null;
 function armar(c) { ctx = c; const k = c.createDynamicsCompressor(); k.threshold.value = -16; k.ratio.value = 5; k.connect(c.destination); sale = c.createGain(); sale.gain.value = mudo ? 0 : 2.2; sale.connect(k); bajo = c.createGain(); bajo.gain.value = 0; bajo.connect(sale);
+  listos.forEach(f => c.addEventListener && c.addEventListener('statechange', () => { if (c.state === 'running') f(); }));
   nieve = c.createBuffer(1, c.sampleRate, c.sampleRate); const d = nieve.getChannelData(0); let s = 7; for (let i = 0; i < d.length; i++) { s = s * 16807 % 2147483647; d[i] = s / 1073741823 - 1; } }
 export const usarContexto = armar;   /* solo para pruebas */
 function ac() {
@@ -96,7 +102,7 @@ export const sonar = {
 };
 
 /* ── Música de mercado: marimba, bajo y maraca; ocho compases que se repiten. Melodía propia ── */
-const NEGRA = 60 / 104, CORO = [0, 0, 5, 5, 7, 7, 0, 7], MEL = ['0.47.4.', '9.7.4.2.', '5.9.c.9.', '7.5.2...', '7.b.e.b.', '9.7.5.4.', '0.4.7.9.', '7...2...'], nota = n => 261.6 * Math.pow(2, n / 12);
+const NEGRA = 60 / 104, nota = n => 261.6 * Math.pow(2, n / 12);
 let pulso = 0, prox = 0, quiere = 0, reloj = 0;
 function escribir(c, i, t) { const k = i >> 3 & 7, s = i & 7, m = MEL[k][s], b = CORO[k], corchea = NEGRA / 2;
   if (m && m !== '.') { const n = parseInt(m, 16) + (i >> 6 & 1 && s % 4 === 0 ? 12 : 0); tono(nota(n), 0.32, { en: t, por: bajo, vol: 0.2, sube: 0.004 }); tono(nota(n) * 4, 0.07, { en: t, por: bajo, vol: 0.05, sube: 0.002 }); }
