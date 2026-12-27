@@ -33,7 +33,7 @@ const $ = id => document.getElementById(id), el = (t, c, x) => { const e = docum
 const foto = (src, alt = '') => { const i = el('img'); i.src = src; i.alt = alt; return i; };
 
 /* ══════════ Portada ══════════ */
-let portada = true, E3 = null, P = null;
+let portada = true, E3 = null, P = null; window.__portada = () => E3;
 const lista = crearEscena($('tkEscena')).then(e => { E3 = e; if (!e) document.body.insertAdjacentHTML('afterbegin', '<p class="ev-card">Este equipo no puede mostrar gráficos 3D. Prueba con otro navegador o computador.</p>'); let a = performance.now(); const c = t => { if (!portada || !E3) return; if (!document.hidden) E3.portada(t / 1000, Math.min(0.1, (t - a) / 1000)); a = t; requestAnimationFrame(c); }; requestAnimationFrame(c); });
 $('tkComo').addEventListener('click', () => { $('tkComoCapa').hidden = false; }); $('tkComoCerrar').addEventListener('click', () => { $('tkComoCapa').hidden = true; });
 let pausado = false, antesPausa = false, ultimo = performance.now();
