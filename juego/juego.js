@@ -21,6 +21,7 @@ import * as Store from '../base/store.js';
 import { alinear, azarDe, leerLugar } from './equipos.js';
 import { crearRed } from './red.js';
 import { ITEMS, CUPO_ITEMS, plan, ajustar, inicioFinal, momento, motivo, monedas } from './tienda.js';
+import { crearPlan } from './plan.js';
 import { entrarSala, salidaComun, avisoCerrada, personajePrevio } from '../base/sala.js';
 import { tableroSala, tarjetaSala, textoCerrada } from '../base/sala-hud.js';
 import { podioEnJuego } from '../base/podio.js';
@@ -83,7 +84,7 @@ function abrirTienda() {
   /* Lo que ya se llevó mi equipo: { 'choque/0': lugar }. Los demás del equipo lo ven al instante */
   const base = A ? A.m.g + '/t/' + Math.floor(A.m.s / 3) : '', yo = A ? A.m.s : 0, toma = {}; un.forEach(k => { toma[k] = yo; });
   const quien = s => { const u = A && A.equipo.find(q => q.s === Number(s)); return u && u.nombre ? u.nombre : 'un compañero'; }, dueños = it => Array.from({ length: it.stock }, (_, k) => toma[it.id + '/' + k]).filter(v => v !== undefined && v !== null);
-  if (dejaOir) dejaOir(); dejaOir = base ? Store.oirArena(base, (r, d) => { const pon = (k, v) => { if (v === null || v === undefined) { if (!un.includes(k)) delete toma[k]; } else toma[k] = Number(v); }; if (r === '/') { ITEMS.forEach(it => { for (let k = 0; k < it.stock; k++) { const q = d && d[it.id]; pon(it.id + '/' + k, q ? q[k] : null); } }); } else { const p = r.slice(1).split('/'), it = ITEMS.find(x => x.id === p[0]); if (it) for (let k = 0; k < it.stock; k++) if (p[1] === undefined || Number(p[1]) === k) pon(it.id + '/' + k, p[1] === undefined ? (d ? d[k] : null) : d); } pinta(); }) : null;
+  if (dejaOir) dejaOir(); dejaOir = base ? Store.oirArena(base, (r, d) => { if (planEq) planEq.camino(r, d); if (r === '/c' || r.startsWith('/c/')) return; const pon = (k, v) => { if (v === null || v === undefined) { if (!un.includes(k)) delete toma[k]; } else toma[k] = Number(v); }; if (r === '/') { ITEMS.forEach(it => { for (let k = 0; k < it.stock; k++) { const q = d && d[it.id]; pon(it.id + '/' + k, q ? q[k] : null); } }); } else { const p = r.slice(1).split('/'), it = ITEMS.find(x => x.id === p[0]); if (it) for (let k = 0; k < it.stock; k++) if (p[1] === undefined || Number(p[1]) === k) pon(it.id + '/' + k, p[1] === undefined ? (d ? d[k] : null) : d); } pinta(); }) : null;
   const pinta = () => {
     mon.textContent = misMonedas(); botones.forEach(([b, it, t, q]) => { const D = dueños(it), n = it.stock - D.length, m = motivo(it, misMonedas(), c, n), otro = D.find(s => s !== yo); b.classList.toggle('no', !!m || !!pidiendo); b.setAttribute('aria-disabled', !!m || !!pidiendo); t.textContent = pidiendo === it.id ? 'Reservando…' : m || it.precio + ' monedas'; q.textContent = n > 0 ? (n === 1 ? 'QUEDA 1' : 'QUEDAN ' + n) : otro === undefined ? 'ES TUYO' : 'LO LLEVA ' + quien(otro); q.classList.toggle('cero', n <= 0); }); if (P3 && P3.activo) P3.estado(Object.fromEntries(ITEMS.map(it => [it.id, it.stock - dueños(it).length])));
     const L = un.map(k => ITEMS.find(it => it.id === k.split('/')[0])); bolsa.replaceChildren(el('span', null, 'LLEVAS'), ...Array.from({ length: CUPO_ITEMS }, (_, i) => { const it = L[i], b = el('button', it ? 'con' : ''); b.type = 'button'; b.disabled = !it; if (it) { b.append(dibujo(it.id), el('small', null, 'Devolver')); b.setAttribute('aria-label', 'Devolver ' + it.nombre); b.addEventListener('click', () => devolver(i, it)); } return b; }));
@@ -103,6 +104,14 @@ function abrirTienda() {
   const cab = el('div', 'tk-cab'), h = el('h2', null, 'LA TIENDA ABRIÓ PARA TODOS'), q = el('span', 'tk-tengo', 'Tus monedas '); q.append(mon); cab.append(h, el('p', 'tk-falta', ''), q); abrir('ancha tk-tienda', cab, g, bolsa, nota); { const menos = Math.min(...ITEMS.map(i => i.precio)); if (misMonedas() < menos && !un.length) porque('Todavía no te alcanza: el ítem más barato cuesta ' + menos + ' monedas. ' + COMO); } document.body.classList.toggle('en-tienda', !!P3); if (P3) P3.abrir(ITEMS, () => ({ cab: cab.getBoundingClientRect(), pie: bolsa.getBoundingClientRect(), vanos: Object.fromEntries(botones.map(([b, it]) => [it.id, b.querySelector('.tk-gira').getBoundingClientRect()])), filas: Object.fromEntries(botones.map(([b, it]) => [it.id, b.getBoundingClientRect()])) })); pinta();
 }
 function usarItem(n) { const id = Object.keys(P.bolsa).filter(k => P.bolsa[k] > 0)[n]; if (!id || !enArena()) return; if (!P.item(id)) { sonar.nada(); if (id === 'dron') { gran('LLEVA PRODUCTOS', 'El dron vende lo que cargas', null, 1300); $('tkGran').classList.add('chico'); } return; } st.bolsa = { ...P.bolsa }; guardar(); tablero(); }
+/* ══════════ Plan de equipo y mensajes rápidos ══════════ (plan.js) Solo en las pausas de la sala y con compañeros reales */
+let planEq = null;
+function verPlan() {
+  const toca = comun && !st.agotado && !cine && sesion.ajustes.equipo !== 'no' && (st.fase === 'tienda' || (st.fase === 'listo' && !capa.hidden)), A = toca ? alineacion() : null, eq = A ? Math.floor(A.m.s / 3) : 0;
+  const n = A ? Object.fromEntries(A.lugares.filter(s => s !== A.m.s && Math.floor(s / 3) === eq).map(s => [s, String(A.gente[s].nombre || 'Compañero').split(' ')[0]])) : {}; if (!Object.keys(n).length) { if (planEq) planEq.pausa(null); return; }
+  if (!planEq) planEq = crearPlan({ mundos: MUNDOS, guardar: Store.saveArena, oir: Store.oirArena, st, recordar: guardar, sonido: () => sonar.devuelve() });
+  planEq.recuerda(n); planEq.pausa({ sala: sala.id, base: A.m.g + '/t/' + eq, yo: A.m.s, nombres: n, tienda: st.fase === 'tienda' });
+}
 /* Siguiente pregunta de la tanda adicional; al recargar vuelve la misma */
 function masPreguntas() { const x = sesion.adicional(st.extras || [], st.exAct ?? null); if (!x) return null; if (st.exAct !== x.id) { st.exAct = x.id; (st.extras = st.extras || []).push(x.id); } return x; }
 /* ══════════ Arena compartida: equipos de tres con los estudiantes de la sala ══════════
@@ -154,7 +163,7 @@ function vigilar() {
   if (!listo || terminado || cerrada) return; const q = st.agotado ? 0 : quedaS(); arenita.pon(q, DURA); if (st.agotado) return;
   if (q <= 60 && q > 0 && !st.aviso60) { st.aviso60 = true; if (st.fase === 'arena' && capa.hidden && !enFinal) gran('¡QUEDA 1 MINUTO!', 'Vende todo lo que puedas', null, 2000); }
   const s = Math.ceil(q); if (s !== vigilar.s) { vigilar.s = s; if (s <= 10 && s > 0 && st.fase === 'arena') sonar.cuenta(); }
-  if (q <= 0) agotar(); else if (comun) ritmo();
+  if (q <= 0) agotar(); else if (comun) ritmo(); verPlan();
 }
 function agotar() {
   cerrarTienda(); const enRonda = st.fase === 'arena', faltan = N - respondidas.size; volcar(); st.agotado = true; if (comun && enFinal && enRonda) st.cerro = true;   /* tras la batalla final y el escape ya no hay más preguntas */ if (red) { red.cerrar(); red = null; } st.rival = 0; presentando = null; $('tkVersus').hidden = true; soltarTodo(); sonar.fin();
@@ -255,7 +264,7 @@ function letreroTexto(a, k) {
   return [el('b', null, (ex ? '★ Experta en ' : 'Misión en ') + MUNDOS[a].nombre + ' · paso ' + (k + 1) + ' de 2'), el('p'), el('em', listo ? 'ok' : '', listo ? '✓ Cumplido' : (equipoN() > 1 ? 'Tu equipo lleva ' : 'Llevas ') + v + ' de ' + q[1])].map((n, i) => { if (i === 1) n.textContent = q[3]; return n; });
 }
 function listaTexto() {
-  const l = el('ul'), m = hechasYa(), ex = expertas(); REG.forEach(a => { const i = el('li', m[a] ? 'ok' : ''); i.style.setProperty('--c', MUNDOS[a].color); i.append(el('b', null, (m[a] ? '✓ ' : '☐ ') + MUNDOS[a].nombre)); if (!m[a]) metas()[a].forEach((q, k) => { const v = paso_(a, k); i.append(el('span', v >= q[1] ? 'ok' : '', (v >= q[1] ? '✓ ' : '') + (equipoN() > 1 ? '👥 ' : '') + q[2] + ' ' + v + '/' + q[1])); }); l.append(i); });
+  const l = el('ul'), m = hechasYa(), ex = expertas(); REG.forEach(a => { const i = el('li', m[a] ? 'ok' : ''); i.style.setProperty('--c', MUNDOS[a].color); const va = planEq && comun && !st.agotado ? planEq.en(a) : []; i.append(el('b', null, (m[a] ? '✓ ' : '☐ ') + MUNDOS[a].nombre + (va.length ? ' · ' + (va[0] === 'tú' && va.length === 1 ? 'vas tú' : (va.length > 1 ? 'van ' : 'va ') + va.join(' y ')) : ''))); if (!m[a]) metas()[a].forEach((q, k) => { const v = paso_(a, k); i.append(el('span', v >= q[1] ? 'ok' : '', (v >= q[1] ? '✓ ' : '') + (equipoN() > 1 ? '👥 ' : '') + q[2] + ' ' + v + '/' + q[1])); }); l.append(i); });
   return [el('b', null, (ex ? '★ Misiones expertas ' : 'Tus misiones ') + nHechas() + ' de 4'), l, el('small', null, 'Objetos ' + Math.min(st.juntos || 0, COLECCION) + ' de ' + COLECCION + (aporteYa() ? ' · Vida extra +' + aporteYa() + ' %' : '') + '. Acércate a un letrero para leer cada misión completa')];
 }
 function pintaGuia() { const g = $('tkGuia'); g.classList.toggle('lista', leyendo === 'lista'); g.style.setProperty('--c', MUNDOS[P.vista].color); g.replaceChildren(...(leyendo === 'lista' ? listaTexto() : letreroTexto(P.vista, leyendo))); g.hidden = false; }
@@ -303,8 +312,9 @@ function pasos(e) {
    de su equipo: así quien recargó o perdió la señal vuelve a tener lo mismo que los demás */
 const EXP = 2 ** 40, avanceTxt = () => REG.reduce((t, a) => t + [0, 1].reduce((x, k) => x + (hechasYa()[a] ? metas()[a][k][1] : paso_(a, k)) * 2 ** (5 * (a * 2 + k)), 0), expertas() ? EXP : 0);
 function igualar() {
+  if (!vistaSala) return; const previo = igualar.previo || {}; igualar.previo = Object.fromEntries(vistaSala.jugadores.map(j => [j.id, j.lugar]));   /* usa el resumen de la lectura anterior: lo de ahora puede incluir una venta cuyo aviso directo aún viene en camino, y se contaría dos veces */
   const m = lugarMio(); if (!m || enFinal || st.fase !== 'arena' || !P) return; let algo = false;
-  for (const j of vistaSala.jugadores) { const q = leerLugar(vistaSala.eq[j.id]); if (!q || j.id === sala.yoId || q.g !== m.g || Math.floor(q.s / 3) !== Math.floor(m.s / 3) || !(j.lugar > 0)) continue; const ex = j.lugar >= EXP, c = ex ? j.lugar - EXP : j.lugar;
+  for (const j of vistaSala.jugadores) { const q = leerLugar(vistaSala.eq[j.id]); if (!q || j.id === sala.yoId || q.g !== m.g || Math.floor(q.s / 3) !== Math.floor(m.s / 3) || !(previo[j.id] > 0)) continue; const lug = previo[j.id], ex = lug >= EXP, c = ex ? lug - EXP : lug;
     if (ex && !expertas()) REG.forEach(a => { if (!(st.mis || {})[a]) cumplida(a); }); if (ex !== expertas()) continue; const k = ex ? 'pasos2' : 'pasos'; st[k] = st[k] || {};
     for (const a of REG) { if (hechasYa()[a]) continue; const l = st[k][a] = st[k][a] || [0, 0]; [0, 1].forEach(i => { const v = Math.floor(c / 2 ** (5 * (a * 2 + i))) % 32; if (v > l[i]) { l[i] = v; algo = true; } }); if (l.every((v, i) => v >= metas()[a][i][1])) cumplida(a); if (expertas() !== ex) return; } }
   if (algo) verMisiones();

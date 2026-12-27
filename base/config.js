@@ -50,6 +50,7 @@ export const JUEGO = {
     { clave: 'lectura', etiqueta: 'En la sala: tiempo máximo por pregunta, desde que aparece hasta que empieza la batalla (si todos responden antes, empieza 10 s después de la última respuesta). La que no se alcance a responder queda para el final', opciones: [['15', '15 segundos'], ['20', '20 segundos'], ['25', '25 segundos'], ['35', '35 segundos']], defecto: '20' },
     { clave: 'batalla', etiqueta: 'En la sala: tiempo de batalla entre una pregunta y la siguiente (con la duración automática; si son muchas preguntas o fijas los minutos, puede ser menos)', opciones: [['25', '25 segundos: preguntas muy seguidas'], ['45', '45 segundos'], ['60', '1 minuto'], ['90', '1 minuto y medio']], defecto: '60' },
     { clave: 'tienda', etiqueta: 'En la sala: tienda de ítems a los 3 minutos (pausa de 20 s para todos; no afecta la nota)', opciones: [['si', 'Sí'], ['no', 'No']], defecto: 'si' },
+    { clave: 'equipo', etiqueta: 'En la sala: plan de equipo y mensajes rápidos en las pausas (frases ya escritas, solo entre compañeros de equipo)', opciones: [['si', 'Sí'], ['no', 'No']], defecto: 'si' },
     { clave: 'rivales', etiqueta: 'Nivel de los rivales', opciones: [['suave', 'Suave'], ['normal', 'Normal'], ['dificil', 'Difícil']], defecto: 'normal' }
   ]
 };
