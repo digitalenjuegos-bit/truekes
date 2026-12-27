@@ -176,7 +176,7 @@ export function crearPartida({ tipo = 'kora', nivel = 'normal', marcador = [0, 0
     if (v.energia <= 0) { const n = v.carga.length; di('cansado', { u: v, por: q.u, n }); soltar(v); v.energia = 0; v.escudo = 0; v.fuera = 3; v.muertes++; v.meta = null; if (q.u.humano) p.cansados++; if (activo(q.u)) q.u.mia[2]++; }
   }
   function tomar(u, q) { u.carga.push(q.k); p.productos.splice(p.productos.indexOf(q), 1); u.piensa = Math.min(u.piensa, 0.05); di('tomar', { u, q }); }
-  function vender(u) { const med = u.carga.filter(k => k === MEDICINA).length, v = u.carga.reduce((s, k) => s + valor(k, u.w), 0), n = u.carga.length, x = u.carga.filter(k => ajeno(k, u.w)).length; if (u.humano) p.fuera += x; if (activo(u)) { u.mia[0] += v; u.mia[1] += x; } u.carga = []; p.marcador[u.eq] += v; if (u.humano) p.propias += v; u.piensa = 0; di('vender', { u, v, n, x, med }); }
+  function vender(u) { const noti = u.carga.reduce((s, k) => s + (nueva(k) ? valor(k, u.w) : 0), 0), med = u.carga.filter(k => k === MEDICINA).length, v = u.carga.reduce((s, k) => s + valor(k, u.w), 0), n = u.carga.length, x = u.carga.filter(k => ajeno(k, u.w)).length; if (u.humano) p.fuera += x; if (activo(u)) { u.mia[0] += v; u.mia[1] += x; } u.carga = []; p.marcador[u.eq] += v; if (u.humano) p.propias += v; u.piensa = 0; di('vender', { u, v, n, x, med, noti }); }
   const abona = (u, v) => { p.marcador[u.eq] += v; if (u.humano) p.propias += v; if (activo(u)) u.mia[0] += v; };
   /* Sierra: se carga mientras está detenido; cuando sale, cada equipo cobra en la estación de llegada */
   function tren(dt, sigue) {

@@ -21,7 +21,7 @@ export function escribirFoto(p, { yo, turno, epoca, seq }) {
   p.diario = p.diario.filter(e => p.t - e.t < VENTANA);
   const e = p.diario.map(e => { const s = e.u.s, c = e.n + ',' + e.k[0] + (e.k === 'cansado' ? 'a' : ''); 
     return e.k === 'lanzar' ? [c, s, pos(e.ux, e.uz), r2(e.dx * g), r2(e.dz * g), r1(e.hasta)].join(',') : e.k === 'toque' ? [c, s, e.por.s, e.dano, pos(e.x, e.z), r1(e.ix * g), r1(e.iz * g)].join(',')
-      : e.k === 'cansado' ? [c, s, e.por.s, e.cuantos || 0].join(',') : e.k === 'entra' ? [c, s, e.a].join(',') : e.k === 'vender' ? [c, s, e.v, e.cuantos || 0, e.x, e.med || 0].join(',') : e.k === 'item' ? [c, s, e.i].join(',') : e.k === 'reto' ? [c, s, e.r].join(',') : e.k === 'sube' || e.k === 'gana' ? [c, s, e.v].join(',') : e.k === 'aporta' ? [c, s, e.i].join(',') : e.k === 'hecha' ? [c, s].join(',') : e.k === 'poder' ? [c, s].join(',') : e.k === 'tomar' ? [c.replace(',t', ',o'), s].join(',') : ''; }).filter(Boolean).join(';');
+      : e.k === 'cansado' ? [c, s, e.por.s, e.cuantos || 0].join(',') : e.k === 'entra' ? [c, s, e.a].join(',') : e.k === 'vender' ? [c, s, e.v, e.cuantos || 0, e.x, e.med || 0, e.noti || 0].join(',') : e.k === 'item' ? [c, s, e.i].join(',') : e.k === 'reto' ? [c, s, e.r].join(',') : e.k === 'sube' || e.k === 'gana' ? [c, s, e.v].join(',') : e.k === 'aporta' ? [c, s, e.i].join(',') : e.k === 'hecha' ? [c, s].join(',') : e.k === 'poder' ? [c, s].join(',') : e.k === 'tomar' ? [c.replace(',t', ',o'), s].join(',') : ''; }).filter(Boolean).join(';');
   return [yo, epoca, seq, turno, p.marcador[eqV(yo, 0)], dos(yo, p.marcador).slice(1).join(','), u, q, b, z, p.solo ? eqV(yo, p.solo.eq) + ',' + r1(p.solo.t) : '', e, p.retos.map((r, w) => (w === 1 ? [r2(r.t), r.dir * g, r.lado * g, ...dos(yo, r.carga), ...dos(yo, r.cobro)] : w === 2 ? [...dos(yo, r.hay), ...dos(yo, r.hace).map(r1)] : [r.eq < 0 ? -1 : eqV(yo, r.eq), r2(r.v), r1(r.pausa)]).join(',')).join(';'), p.vidaMax ? [...dos(yo, p.vida).map(Math.round), ...dos(yo, p.bono).map(b => +b.toFixed(3))].join(',') : ''].join('|');
 }
 const partir = (t, s) => (t ? t.split(s) : []);
@@ -76,7 +76,7 @@ export function aplicarFoto(p, f, yo, m) {   /* m = memoria del turno: { ev, mia
     else if (e.k === 't') { u.toque = 0.18; u.visto = 1; u.quieto = 0; if (u === me) { u.gx += a[5] * g; u.gz += a[6] * g; } p.red.ver('toque', { u, por: de(a[1]), dano: a[2], x: a[3] * g, z: a[4] * g }); }
     else if (e.k === 'ca') p.red.ver('cansado', { u, por: de(a[1]), n: a[2] });
     else if (e.k === 'o') { if (u !== me) p.red.ver('tomar', { u, q: { x: u.x, z: u.z, k: u.carga.at(-1) || 0 } }); }
-    else if (e.k === 'v') p.red.ver('vender', { u, v: a[1], n: a[2], x: a[3], med: a[4] || 0 }); }
+    else if (e.k === 'v') p.red.ver('vender', { u, v: a[1], n: a[2], x: a[3], med: a[4] || 0, noti: a[5] || 0 }); }
   m.lista = true;
 }
 export function aplicarMio(p, d, s, yo, m, ahora) {   /* lo de otro estudiante, en el equipo que manda. m = { [lugar]: { t, seq, ac, rival } } */
